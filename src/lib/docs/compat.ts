@@ -4,6 +4,7 @@ import { PLATFORM_LABELS, PLATFORM_ORDER } from './format.ts';
 import {
   apiTypeAt,
   compareVersions,
+  docVersionOf,
   MAIN,
   REGISTRY,
   sdkIndex,
@@ -406,8 +407,11 @@ function toolchainRows(all: readonly Toolchain[], current: Toolchain): Toolchain
  */
 const releaseLabel = (t: Toolchain, current?: Toolchain) => {
   // Every row here came from `sdkVersions()`, which lists only versions with a
-  // compiled reference, so the link always resolves.
-  const href = `/docs/sdk/${t.version}`;
+  // compiled reference, so the link always resolves. To the line rather than
+  // the release, since that is where the reference lives (`13.4.0` and
+  // `13.4.1` both link `/docs/sdk/13.4`), and pinned rather than canonical so
+  // the committed partial does not change every time a release ships.
+  const href = `/docs/sdk/${docVersionOf(t.version)}`;
   if (t.version === MAIN) {
     return `[\`main\`](${href}) (${t.declared ? `${t.declared}, ` : ''}unreleased)`;
   }

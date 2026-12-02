@@ -1,6 +1,6 @@
 import { DocsShell } from '@/components/docs/docs-shell';
 import { VersionIndex } from '@/components/docs/version-index';
-import { latestSdkVersion } from '@/lib/docs/registry';
+import { latestSdkDocVersion } from '@/lib/docs/registry';
 import { markdownAlternate } from '@/lib/markdown-copy';
 import { SITE_URL } from '@/lib/site';
 import type { Metadata } from 'next';
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export default function ApiIndexPage() {
-  const latest = latestSdkVersion();
+  const latest = latestSdkDocVersion();
   if (!latest) notFound();
 
   return (

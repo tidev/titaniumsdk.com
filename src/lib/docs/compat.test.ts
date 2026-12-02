@@ -269,7 +269,7 @@ describe('renderToolchain', () => {
       ''
     );
     assert.equal(out.includes('`main`'), false);
-    assert.match(out, /\*\*\[13\.4\.1\]\(\/docs\/sdk\/13\.4\.1\)\*\*/);
+    assert.match(out, /\*\*\[13\.4\.1\]\(\/docs\/sdk\/13\.4\)\*\*/);
   });
 
   // Captured before `declared` was recorded. Hiding the development tree for
@@ -293,7 +293,9 @@ describe('renderToolchain', () => {
       CLI,
       ''
     );
-    assert.match(out, /\*\*\[13\.4\.1\]\(\/docs\/sdk\/13\.4\.1\)\*\* \(latest\)/);
+    assert.match(out, /\*\*\[13\.4\.1\]\(\/docs\/sdk\/13\.4\)\*\* \(latest\)/);
+    // Both releases of the line link the line, which is where its reference is.
+    assert.match(out, /\*\*\[13\.4\.0\]\(\/docs\/sdk\/13\.4\)\*\*/);
     assert.equal(/\*\*\[13\.4\.0\]\([^)]*\)\*\* \(latest\)/.test(out), false);
     assert.equal(/unreleased\) \(latest\)|`main`[^|]*latest/.test(out), false);
   });

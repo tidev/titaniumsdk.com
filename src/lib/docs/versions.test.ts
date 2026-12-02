@@ -11,7 +11,15 @@ import { describe, test } from 'node:test';
  */
 
 describe('indexedVersions', () => {
-  test('keeps the newest release of each of the most recent lines', () => {
+  test('keeps the most recent lines', () => {
+    assert.deepEqual(indexedVersions(['14.0', '13.4', '13.3', '13.2', 'main']), [
+      '14.0',
+      '13.4',
+      '13.3',
+    ]);
+  });
+
+  test('folds releases onto their lines', () => {
     assert.deepEqual(
       indexedVersions([
         '13.4.1',
@@ -23,7 +31,7 @@ describe('indexedVersions', () => {
         '13.0.0',
         'main',
       ]),
-      ['13.4.1', '13.3.1', '13.2.0']
+      ['13.4', '13.3', '13.2']
     );
   });
 
@@ -32,7 +40,7 @@ describe('indexedVersions', () => {
     // whole reason the cutoff is not "the newest N versions".
     assert.deepEqual(
       indexedVersions(['12.6.4', '12.6.3', '12.6.2', '12.6.1', '12.5.1', '12.4.0']),
-      ['12.6.4', '12.5.1', '12.4.0']
+      ['12.6', '12.5', '12.4']
     );
   });
 
@@ -40,11 +48,12 @@ describe('indexedVersions', () => {
     // Recompiled whenever the branch moves, so anything indexed from it
     // describes a tree that no longer exists.
     assert.deepEqual(indexedVersions(['main']), []);
-    assert.equal(indexedVersions(['13.4.1', 'main']).includes('main'), false);
+    assert.equal(indexedVersions(['13.4', 'main']).includes('main'), false);
   });
 
   test('takes what there is when there are fewer lines than the cutoff', () => {
     assert.equal(indexedVersions(['13.4.1', '13.4.0']).length, 1);
+    assert.equal(indexedVersions(['13.4']).length, 1);
     assert.equal(indexedVersions([]).length, 0);
     assert.equal(INDEXED_LINES > 0, true);
   });

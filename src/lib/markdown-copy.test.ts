@@ -1,6 +1,6 @@
 import { markdownFor } from './docs/llms.ts';
 import { listedModuleIds } from './docs/modules.ts';
-import { latestSdkVersion, sdkIndex } from './docs/registry.ts';
+import { latestSdkDocVersion, sdkIndex } from './docs/registry.ts';
 import {
   hasMarkdownCopy,
   markdownAlternate,
@@ -108,7 +108,7 @@ describe('the Markdown address', () => {
   test('agrees with the route on every shape it offers', () => {
     // The shape test runs in the proxy and cannot read disk, so this is what
     // holds it to what `markdownFor` actually serves.
-    const version = latestSdkVersion()!;
+    const version = latestSdkDocVersion()!;
     const [type] = sdkIndex(version)!.types;
     const [moduleId] = listedModuleIds();
     for (const path of [

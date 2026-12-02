@@ -21,14 +21,14 @@ import type { VersionOption } from '@/lib/docs/versions';
  *
  * The reference spans a year of releases and types come and go, so an option
  * can have nowhere to land. Those are kept in the list and marked rather than
- * hidden: "Titanium.UI.Shortcut is not in 12.5.0" is the answer to the reader's
+ * hidden: "Titanium.UI.Shortcut is not in 12.5" is the answer to the reader's
  * actual question, where a silently missing row is not. They point at that
  * version's index, which is the nearest thing that does exist.
  *
  * ## Two versioning schemes, one control
  *
- * The guides are versioned by SDK major and the reference per release (TI-59),
- * so the same switcher shows `13.4.1` in one place and `v13` in the other. That
+ * The guides are versioned by SDK major and the reference per minor line (TI-59),
+ * so the same switcher shows `13.4` in one place and `v13` in the other. That
  * is a real difference and the control has to be honest about it rather than
  * implying the two move together: `label` names what is being switched
  * ("Version" against the reference, "Guides" against prose) and `latestLabel`
@@ -102,7 +102,7 @@ export function VersionSwitcher({
  * Says so when a newer release exists.
  *
  * Only on a concrete older release: `main` is ahead of every release, so
- * telling someone reading it that 13.4.1 is newer would be false.
+ * telling someone reading it that 13.4 is newer would be false.
  */
 export function OlderVersionNotice({
   current,

@@ -16,7 +16,7 @@ import { notFound } from 'next/navigation';
 /**
  * One compiled type, rendered for whichever URL is asking (TI-79).
  *
- * Two routes reach this. `/docs/sdk/13.4.1/Titanium.UI.Button` pins a version
+ * Two routes reach this. `/docs/sdk/13.4/Titanium.UI.Button` pins a version
  * and browses the API on its own; `/docs/sdk/Titanium.UI.Button` is the same
  * type at the latest version, inside the documentation. They differ in their
  * shell and in one prop.

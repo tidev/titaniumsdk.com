@@ -1,5 +1,5 @@
 import { TypeReference } from '@/components/docs/type-reference';
-import { resolveVersion, sdkType } from '@/lib/docs/registry';
+import { resolveVersion, sdkDocSource, sdkType } from '@/lib/docs/registry';
 import { buildTypeView } from '@/lib/docs/type-view';
 import { canonicalPath, isIndexedVersion } from '@/lib/docs/versions';
 import { markdownAlternate } from '@/lib/markdown-copy';
@@ -71,7 +71,7 @@ export async function generateMetadata({
     // the same content and only one of them should compete in search.
     //
     // The Markdown copy is this page's own, pinned like the page is, rather
-    // than the canonical's: an agent that asked for 12.6.0 wants 12.6.0.
+    // than the canonical's: an agent that asked for 12.6 wants 12.6.
     alternates: {
       canonical: `${SITE_URL}${canonicalPath(resolved, view.type.name)}`,
       types: markdownAlternate(`/docs/sdk/${resolved}/${view.type.name}`),
@@ -88,6 +88,13 @@ export default async function PinnedTypePage({ params }: PageProps<'/docs/sdk/[s
   const resolved = resolveVersion(segment);
   if (!resolved) notFound();
 
-  const base = `/docs/sdk/${resolved}`;
-  return <TypeReference version={resolved} typeName={type} linkBase={base} imageRoot={base} />;
+  return (
+    <TypeReference
+      version={resolved}
+      typeName={type}
+      linkBase={`/docs/sdk/${resolved}`}
+      // The release directory, not the line: image keys are per release.
+      imageRoot={`/docs/sdk/${sdkDocSource(resolved) ?? resolved}`}
+    />
+  );
 }

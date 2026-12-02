@@ -8,8 +8,8 @@ import {
   type CompatSection,
 } from '@/lib/docs/compat';
 import { renderInline } from '@/lib/docs/markdown';
-import { MAIN, sdkToolchain } from '@/lib/docs/registry';
-import { canonicalPath, isIndexedVersion, newerVersion, versionOptions } from '@/lib/docs/versions';
+import { MAIN, latestSdkVersion, sdkToolchain } from '@/lib/docs/registry';
+import { canonicalPath, isIndexedVersion } from '@/lib/docs/versions';
 import { readCliReleases } from '@/lib/downloads/cli';
 import { formatDate } from '@/lib/downloads/format';
 import { releaseForVersion } from '@/lib/downloads/registry';
@@ -138,7 +138,12 @@ export default async function Compatibility({
   const targets = targetSection(toolchain);
 
   const release = releaseForVersion(version);
-  const newer = newerVersion(version);
+  // Per release, unlike the reference beside it, which is per line: two
+  // patches of one line can declare different ranges. So the switcher lists
+  // releases and the notice points at the newest release, not the newest line.
+  const toolchains = readToolchains();
+  const latest = latestSdkVersion();
+  const newer = latest && version !== latest && version !== MAIN ? latest : null;
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -149,15 +154,17 @@ export default async function Compatibility({
           </Link>{' '}
           · Compatibility
         </p>
-        {/* Every compiled version has a capture, so every option lands on the
-            same page at that version rather than on an index. `present` is
-            true throughout for that reason. */}
+        {/* Every option is a release with a capture, so each lands on the same
+            page at that release rather than on an index. `present` is true
+            throughout for that reason. */}
         <VersionSwitcher
           current={version}
-          options={versionOptions().map((option) => ({
-            ...option,
-            href: `/docs/sdk/${option.version}/compatibility`,
+          options={toolchains.map(({ version: v }) => ({
+            version: v,
+            href: `/docs/sdk/${v}/compatibility`,
             present: true,
+            latest: v === latest,
+            unreleased: v === MAIN,
           }))}
           className="ml-auto"
         />
@@ -175,15 +182,12 @@ export default async function Compatibility({
         )}
       </p>
 
-      {/* Repointed at this page in the newer release. `newerVersion` answers
-          for the reference, so its href is the newer version's *index* - and
-          the notice says "See this page in 13.4.1", which would then be a link
-          to a different page. Every compiled version has a capture, so the
-          destination always exists. */}
+      {/* This page in the newest release. Every compiled release has a
+          capture, so the destination always exists. */}
       {newer && (
         <OlderVersionNotice
           current={version}
-          newer={{ version: newer.version, href: `/docs/sdk/${newer.version}/compatibility` }}
+          newer={{ version: newer, href: `/docs/sdk/${newer}/compatibility` }}
         />
       )}
 

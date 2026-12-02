@@ -1,4 +1,4 @@
-import { latestSdkVersion, MAIN, sdkVersions } from './docs/registry.ts';
+import { latestSdkDocVersion, MAIN, sdkDocVersions, sdkVersions } from './docs/registry.ts';
 import { versionsWithNotes } from './docs/release-notes.ts';
 import { indexedVersions, isIndexedVersion } from './docs/versions.ts';
 import {
@@ -44,35 +44,51 @@ describe('blockedByRobots', () => {
 describe('retiredReferenceRules', () => {
   // A fixture rather than the registry, so the shape of the rules is pinned
   // independently of which versions happen to be retired today.
-  const rules = retiredReferenceRules(['13.4.1', '12.5.0', 'main'], new Set(['13.4.1', '12.5.0']));
+  const rules = retiredReferenceRules(['12.5', '13.1', 'main'], ['13.4.0', '12.5.1']);
   const robots = { allow: ['/', ...rules.allow], disallow: rules.disallow };
   const blocked = (path: string) => blockedByRobots(path, robots);
 
-  test('blocks every page of a retired version and its Markdown copies', () => {
+  test('blocks every page of a retired line and its Markdown copies', () => {
     for (const path of [
-      '/docs/sdk/13.4.1',
-      '/docs/sdk/13.4.1/',
-      '/docs/sdk/13.4.1.md',
-      '/docs/sdk/13.4.1/Titanium.UI.Window',
-      '/docs/sdk/13.4.1/Titanium.UI.Window.md',
-      '/docs/sdk/13.4.1/compatibility',
+      '/docs/sdk/12.5',
+      '/docs/sdk/12.5/',
+      '/docs/sdk/12.5.md',
+      '/docs/sdk/12.5/Titanium.UI.Window',
+      '/docs/sdk/12.5/Titanium.UI.Window.md',
       '/docs/sdk/main/Titanium.UI.Button',
+      '/docs/sdk/main/compatibility',
     ]) {
       assert.equal(blocked(path), true, path);
     }
   });
 
-  test('leaves the release notes open under the block', () => {
-    // Indexed for every version and listed in the sitemap, so the `Allow` has
-    // to outrank the `Disallow` it sits under.
-    assert.equal(blocked('/docs/sdk/13.4.1/release-notes'), false);
-    assert.equal(blocked('/docs/sdk/12.5.0/release-notes'), false);
+  test('blocks the compatibility page of a retired release', () => {
+    assert.equal(blocked('/docs/sdk/13.4.0/compatibility'), true);
+    assert.equal(blocked('/docs/sdk/12.5.1/compatibility'), true);
   });
 
-  test('stops at the end of the version number', () => {
+  test('leaves release addresses open so their redirects can be followed', () => {
+    // `/docs/sdk/13.4.1/...` 308s to the line now. A crawler that may not fetch
+    // it never learns where the page it indexed went.
+    for (const path of [
+      '/docs/sdk/12.5.1',
+      '/docs/sdk/12.5.1/Titanium.UI.Window',
+      '/docs/sdk/12.5.1.md',
+      '/docs/sdk/13.4.0/Titanium.UI.Window',
+    ]) {
+      assert.equal(blocked(path), false, path);
+    }
+  });
+
+  test('leaves the release notes open', () => {
+    assert.equal(blocked('/docs/sdk/13.4.0/release-notes'), false);
+    assert.equal(blocked('/docs/sdk/12.5.1/release-notes'), false);
+  });
+
+  test('stops at the end of the line', () => {
     // Why the index rule is anchored with `$` and the rest carry a slash: a
-    // plain prefix for 13.4.1 would also take 13.4.10 out of search.
-    for (const path of ['/docs/sdk/13.4.10', '/docs/sdk/13.4.10/Titanium.UI.Window']) {
+    // plain prefix for 13.1 would also take 13.10 out of search.
+    for (const path of ['/docs/sdk/13.10', '/docs/sdk/13.10/Titanium.UI.Window']) {
       assert.equal(blocked(path), false, path);
     }
   });
@@ -89,15 +105,15 @@ describe('robotsRules', () => {
   // today's index cutoff, which no fixture can say.
   const rules = robotsRules();
   const blocked = (path: string) => blockedByRobots(path, rules);
-  const latest = latestSdkVersion();
+  const latest = latestSdkDocVersion();
 
   test('is one group that still allows the site and blocks the JSON API', () => {
     assert.equal(rules.allow[0], '/');
     assert.equal(rules.disallow.includes('/registry/'), true);
   });
 
-  test('blocks the type pages of every version past the cutoff', () => {
-    const retired = sdkVersions().filter((version) => !isIndexedVersion(version));
+  test('blocks the type pages of every line past the cutoff', () => {
+    const retired = sdkDocVersions().filter((version) => !isIndexedVersion(version));
     // There are always some while more than three lines are compiled. If this
     // fails because there are none, the rule has stopped doing anything.
     assert.notEqual(retired.length, 0);
@@ -144,11 +160,12 @@ describe('robotsRules', () => {
  * crawlers that were rebuilding them most, for the case where one does not ask
  * first. Narrower than robots.txt on purpose, in two ways:
  *
- * - Versions by a fixed range (`main`, everything before 13.3) rather than the
+ * - Lines by a fixed range (`main`, everything before 13.3) rather than the
  *   live cutoff, because the file is static. The cutoff only moves forward, so
- *   a range that is past it today is past it for good; the newest retired
- *   patches (13.3.0, 13.4.0) are left to robots.txt rather than risk the rule
- *   reaching a version that is still indexed.
+ *   a range that is past it today is past it for good.
+ * - Lines only. A release address (`/docs/sdk/12.5.1/...`) is a redirect onto
+ *   its line now, which costs nothing to serve, and the release notes and
+ *   compatibility pages under it are left to robots.txt.
  * - By user agent, and never a search engine's. Googlebot obeys robots.txt,
  *   and denying it anything is a ranking decision this file should not make.
  */
@@ -173,21 +190,34 @@ describe('vercel.json firewall route', () => {
     assert.equal(route.mitigate!.action, 'deny');
   });
 
-  test('covers the old versions and their Markdown copies', () => {
+  test('covers the old lines and their Markdown copies', () => {
     for (const p of [
-      '/docs/sdk/12.5.0',
-      '/docs/sdk/12.5.0/',
-      '/docs/sdk/12.5.0.md',
-      '/docs/sdk/12.8.0/Titanium.UI.Window',
-      '/docs/sdk/13.2.0/Titanium.UI.Window.md',
+      '/docs/sdk/12.5',
+      '/docs/sdk/12.5/',
+      '/docs/sdk/12.5.md',
+      '/docs/sdk/12.8/Titanium.UI.Window',
+      '/docs/sdk/13.2/Titanium.UI.Window.md',
       '/docs/sdk/main/Titanium.UI.Button',
     ]) {
       assert.equal(denied(p), true, p);
     }
   });
 
+  test('leaves release addresses alone', () => {
+    // Redirects and per-release pages; none of them is an ISR render.
+    for (const p of [
+      '/docs/sdk/12.5.0',
+      '/docs/sdk/12.5.0.md',
+      '/docs/sdk/12.8.0/Titanium.UI.Window',
+      '/docs/sdk/13.2.0/compatibility',
+      '/docs/sdk/12.6.4/release-notes',
+    ]) {
+      assert.equal(denied(p), false, p);
+    }
+  });
+
   test('never reaches an indexed version, a release note, or the latest copy', () => {
-    for (const version of [latestSdkVersion()!, ...indexedVersions()]) {
+    for (const version of [latestSdkDocVersion()!, ...indexedVersions()]) {
       assert.equal(denied(`/docs/sdk/${version}/Titanium.UI.Window`), false, version);
       assert.equal(denied(`/docs/sdk/${version}`), false, version);
     }
@@ -207,9 +237,15 @@ describe('vercel.json firewall route', () => {
     // The firewall enforces robots.txt for crawlers that ignore it; it must
     // never deny a page that robots.txt invites them to fetch.
     const rules = robotsRules();
-    for (const version of sdkVersions()) {
-      const p = `/docs/sdk/${version}/Titanium.UI.Window`;
-      if (denied(p)) assert.equal(blockedByRobots(p, rules), true, p);
+    for (const version of [...sdkDocVersions(), ...sdkVersions()]) {
+      for (const p of [
+        `/docs/sdk/${version}`,
+        `/docs/sdk/${version}/Titanium.UI.Window`,
+        `/docs/sdk/${version}/compatibility`,
+        `/docs/sdk/${version}/release-notes`,
+      ]) {
+        if (denied(p)) assert.equal(blockedByRobots(p, rules), true, p);
+      }
     }
     assert.equal(sdkVersions().includes(MAIN), denied(`/docs/sdk/${MAIN}/Titanium.UI.Button`));
   });
