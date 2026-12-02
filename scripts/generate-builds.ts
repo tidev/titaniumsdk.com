@@ -1,4 +1,4 @@
-import { get, paginate, rcompare } from './lib/github.ts';
+import { get, paginate } from './lib/github.ts';
 import {
   BUILDS_DIR,
   PRUNED_DIR,
@@ -8,6 +8,7 @@ import {
   type Build,
   type PrunedRun,
 } from './lib/registry-paths.ts';
+import { channelize, type GhRelease } from './lib/sdk-releases.ts';
 /**
  * Regenerates the SDK release and CI build registry.
  *
@@ -91,7 +92,6 @@ const LEGACY = new Set([
   '11_1_X',
 ]);
 
-const RELEASE_ASSET = /^mobilesdk-((\d+\.\d+\.\d+)\.(GA|RC|Beta)\d*)-(\w+)\.zip$/;
 const BUILD_ARTIFACT = /^mobilesdk-((\d+\.\d+\.\d+)\.(v\d+))-(\w+)$/;
 const BRANCH_NAME = /^(main|master|\d+_\d+_(\d+|[Xx]))$/;
 
@@ -105,39 +105,18 @@ function writeJson(p: string, data: unknown) {
 
 // ------------------------------------------------------------- releases
 
-type GhAsset = { name: string; size: number; browser_download_url: string };
-type GhRelease = { assets: GhAsset[]; published_at: string; html_url: string };
-
 async function getReleases(): Promise<Record<string, Build[]>> {
-  const out: Record<string, Build[]> = { ga: [], rc: [], beta: [] };
-
+  const all: GhRelease[] = [];
   for await (const page of paginate<GhRelease>(`/repos/${OWNER}/${REPO}/releases`)) {
-    for (const release of page) {
-      // One asset identifies the release; the rest are its per-OS downloads.
-      const identifying = release.assets.find((a) => RELEASE_ASSET.test(a.name));
-      if (!identifying) continue;
-
-      const [, name, version, channel] = identifying.name.match(RELEASE_ASSET)!;
-      out[channel.toLowerCase()].push({
-        name,
-        version,
-        date: release.published_at,
-        url: release.html_url,
-        assets: release.assets
-          .filter((a) => RELEASE_ASSET.test(a.name))
-          .map((a) => ({
-            os: a.name.match(RELEASE_ASSET)![4],
-            size: a.size,
-            url: a.browser_download_url,
-          })),
-      });
-    }
+    all.push(...page);
   }
 
-  for (const list of Object.values(out)) {
-    list.sort((a, b) => rcompare(a.version, b.version));
-  }
-  return out;
+  // The list endpoint can lag a fresh publish by tens of minutes, and the
+  // regen a release dispatches runs inside that window. `/releases/latest`
+  // already has it. See channelize() for the incident.
+  all.push(await get<GhRelease>(`/repos/${OWNER}/${REPO}/releases/latest`));
+
+  return channelize(all);
 }
 
 // ------------------------------------------------------------- branches
