@@ -140,11 +140,13 @@ export function latestSdkVersion(): string | null {
 /**
  * The reference is published per minor line, not per release.
  *
- * A patch release does not add or remove API, so `14.0.0` and `14.0.1` as two
- * references were the same document twice: across every line with more than
- * one compiled patch, the newer patch changed nothing at all or corrected the
- * docs. `/docs/sdk/14.0` therefore shows the newest compiled patch of 14.0,
- * and the patch addresses redirect to it (see `next.config.ts`).
+ * A patch release never removes API, so the newest patch of a line documents
+ * everything its earlier patches did: across every line with more than one
+ * compiled patch, the newer one is identical, corrects the docs, or adds a
+ * backported feature (14.0.1 added `Ti.UI.Android.RadioButtons`). Separate
+ * references per patch were near-copies, and the older copy was the less
+ * accurate one. `/docs/sdk/14.0` therefore shows the newest compiled patch of
+ * 14.0, and the patch addresses redirect to it (see `next.config.ts`).
  *
  * Storage is unchanged. Each release is still compiled to its own immutable
  * `registry/sdk/<x.y.z>/`, and the release notes and compatibility pages stay

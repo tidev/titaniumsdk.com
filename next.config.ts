@@ -65,8 +65,8 @@ function releaseNotesRedirects() {
  * The release-numbered reference, folded onto its minor line.
  *
  * The reference is published per line: `/docs/sdk/14.0` shows the newest
- * compiled patch of 14.0, because a patch release does not change the API
- * (see `docVersionOf` in `src/lib/docs/registry.ts`). Every address that names
+ * compiled patch of 14.0, because a patch release never removes API (see
+ * `docVersionOf` in `src/lib/docs/registry.ts`). Every address that names
  * a release - the index, a type, either's Markdown copy - moves to the same
  * page on the line.
  *
