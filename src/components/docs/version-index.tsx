@@ -59,13 +59,10 @@ export function VersionIndex({ version, linkBase }: { version: string; linkBase:
             <VersionSwitcher current={version} options={versionOptions()} className="ml-auto" />
           </div>
           <p className="mt-2 text-text-muted">
-            <span className="font-mono">{version}</span>
+            {/* The release, not the line: the line is already in the URL and
+                the switcher, and the release is what the text was compiled from. */}
+            <span className="font-mono">{source}</span>
             {version === MAIN && ' - compiled from the development branch, not a release'}
-            {source !== version && (
-              <>
-                , as of <span className="font-mono">{source}</span>
-              </>
-            )}
             {/* The date the version this reference documents was published. It
                 comes from the release rather than from the compile, which can
                 be days later and would date the page rather than the SDK. */}

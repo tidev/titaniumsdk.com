@@ -108,14 +108,11 @@ function banner(): string[] {
 const url = (path: string): string => `${SITE_URL}${path}`;
 
 /**
- * A reference version as a reader should see it: the line, and the release
- * it is showing. `14.0 (as of 14.0.1)`, since an agent quoting the page needs
- * to know which patch the text came from.
+ * A reference version as a reader should see it: the release it is showing,
+ * `14.0.1` rather than the line `14.0`, matching the page. An agent quoting the
+ * text needs to know which release it came from.
  */
-function versionLabel(version: string): string {
-  const source = sdkDocSource(version);
-  return source && source !== version ? `${version} (as of ${source})` : version;
-}
+const versionLabel = (version: string): string => sdkDocSource(version) ?? version;
 
 /** A page's markdown address. Every documentation path has one. */
 const mdUrl = (path: string): string => `${SITE_URL}${path}.md`;

@@ -118,7 +118,7 @@ describe('markdownFor', () => {
     const line = latestSdkDocVersion()!;
     const release = latestSdkVersion()!;
     const md = markdownFor(`/docs/sdk/${line}/Titanium.UI.Window`)!;
-    assert.ok(md.includes(`Titanium SDK version: ${line} (as of ${release})`), md.slice(0, 400));
+    assert.ok(md.includes(`Titanium SDK version: ${release}\n`), md.slice(0, 400));
     // A release address is redirected before it gets here, so it has no copy.
     assert.equal(markdownFor(`/docs/sdk/${release}/Titanium.UI.Window`), undefined);
   });
