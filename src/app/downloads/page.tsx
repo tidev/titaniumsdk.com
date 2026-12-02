@@ -1,7 +1,7 @@
 import { AssetLinks } from '@/components/downloads/asset-links';
 import { InstallCommand } from '@/components/downloads/install-command';
 import { hasReleaseNote } from '@/lib/docs/release-notes';
-import { isCompiled } from '@/lib/docs/versions';
+import { canonicalPath, isCompiled } from '@/lib/docs/versions';
 import { latestCli } from '@/lib/downloads/cli';
 import { formatDate, installCommand } from '@/lib/downloads/format';
 import { branchList, CHANNELS, latestRelease, releases } from '@/lib/downloads/registry';
@@ -134,7 +134,7 @@ export default function DownloadsOverview() {
               )}
               {latest.version && isCompiled(latest.version) && (
                 <Link
-                  href={`/docs/sdk/${latest.version}`}
+                  href={canonicalPath(latest.version)}
                   className="text-xs text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   Titanium API

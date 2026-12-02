@@ -7,7 +7,7 @@ import {
   markdownFor,
   validateLlmsIndex,
 } from './llms.ts';
-import { latestSdkVersion, sdkIndex } from './registry.ts';
+import { latestSdkDocVersion, latestSdkVersion, sdkIndex } from './registry.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -109,9 +109,18 @@ describe('markdownFor', () => {
   });
 
   test('resolves a segment as a version before a type, as the pages do', () => {
-    const version = latestSdkVersion()!;
+    const version = latestSdkDocVersion()!;
     assert.match(markdownFor(`/docs/sdk/${version}`)!, /# Titanium API/);
     assert.match(markdownFor(`/docs/sdk/${version}/Titanium.UI.Window`)!, /# Titanium\.UI\.Window/);
+  });
+
+  test('serves the reference by line and says which release it is', () => {
+    const line = latestSdkDocVersion()!;
+    const release = latestSdkVersion()!;
+    const md = markdownFor(`/docs/sdk/${line}/Titanium.UI.Window`)!;
+    assert.ok(md.includes(`Titanium SDK version: ${line} (as of ${release})`), md.slice(0, 400));
+    // A release address is redirected before it gets here, so it has no copy.
+    assert.equal(markdownFor(`/docs/sdk/${release}/Titanium.UI.Window`), undefined);
   });
 
   test('pins the version in every artifact', () => {

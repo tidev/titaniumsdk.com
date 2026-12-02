@@ -1,5 +1,5 @@
 import { indexableGuidePaths } from './docs/guides.ts';
-import { latestSdkVersion, MAIN } from './docs/registry.ts';
+import { latestSdkDocVersion, MAIN } from './docs/registry.ts';
 import { indexedVersions } from './docs/versions.ts';
 import { blockedByRobots, robotsRules } from './seo.ts';
 import { SITE_URL } from './site.ts';
@@ -72,7 +72,7 @@ describe('sitemap', () => {
   });
 
   test('lists the reference at its canonical addresses only', () => {
-    const latest = latestSdkVersion();
+    const latest = latestSdkDocVersion();
     assert.notEqual(latest, null);
 
     // The unversioned tree is canonical for the latest release, so the pinned
@@ -81,7 +81,7 @@ describe('sitemap', () => {
     assert.equal(paths.includes('/docs/sdk/Titanium.UI.Button'), true);
 
     // Pinned indexes appear only while they are indexed, and `main` never is.
-    const pinned = paths.filter((path) => /^\/docs\/sdk\/\d+\.\d+\.\d+$/.test(path));
+    const pinned = paths.filter((path) => /^\/docs\/sdk\/\d+\.\d+(?:\.\d+)?$/.test(path));
     assert.deepEqual(
       pinned.toSorted(),
       indexedVersions()

@@ -1,5 +1,4 @@
-import { sdkVersions } from './docs/registry.ts';
-import { versionsWithNotes } from './docs/release-notes.ts';
+import { MAIN, sdkDocVersions, sdkVersions } from './docs/registry.ts';
 import { isIndexedVersion } from './docs/versions.ts';
 import { SITE_URL } from './site.ts';
 
@@ -83,32 +82,39 @@ export type RobotsRules = { allow: string[]; disallow: string[] };
  * them; they are out of the sitemap; and every one has a newer copy that is
  * indexed and that the version banner points to.
  *
- * Per version, three lines that keep the pattern from reaching a longer version
- * number (a rule for `13.4.1` must not block `13.4.10`):
+ * Per retired line, three lines that keep the pattern from reaching a longer
+ * version (a rule for `13.1` must not block `13.10`):
  *
- * - `/docs/sdk/<v>/` for the type pages, their `.md` copies and compatibility.
- * - `/docs/sdk/<v>$` for the version index. `$` anchors the end, per RFC 9309.
- * - `/docs/sdk/<v>.md` for the index's Markdown copy.
+ * - `/docs/sdk/<line>/` for the type pages and their `.md` copies.
+ * - `/docs/sdk/<line>$` for the version index. `$` anchors the end, per RFC 9309.
+ * - `/docs/sdk/<line>.md` for the index's Markdown copy.
  *
- * And one `Allow` for the release notes where the version has them. They are
- * indexed for every version (see `sitemap.ts`), and the longer of two matching
- * rules wins, so the notes stay open under the `Disallow` above them.
+ * And per retired release, its compatibility page. That is the one reference
+ * page still addressed by release (the release notes are the other, and they
+ * are indexed for every version - see `sitemap.ts`).
+ *
+ * The release-numbered reference addresses, `/docs/sdk/13.4.1/...`, are left
+ * open on purpose. They are permanent redirects onto the line now, and a
+ * crawler has to be allowed to fetch one to learn where its page went: the
+ * newest patch of each indexed line was itself indexed until the reference
+ * moved to lines. A redirect is also cheap - no render, nothing cached.
  *
  * Takes its inputs so a test can drive it without the registry on disk.
  */
 export function retiredReferenceRules(
-  retired: readonly string[],
-  withNotes: ReadonlySet<string>
+  retiredLines: readonly string[],
+  retiredReleases: readonly string[]
 ): RobotsRules {
   return {
-    allow: retired
-      .filter((version) => withNotes.has(version))
-      .map((version) => `/docs/sdk/${version}/release-notes`),
-    disallow: retired.flatMap((version) => [
-      `/docs/sdk/${version}/`,
-      `/docs/sdk/${version}$`,
-      `/docs/sdk/${version}.md`,
-    ]),
+    allow: [],
+    disallow: [
+      ...retiredLines.flatMap((line) => [
+        `/docs/sdk/${line}/`,
+        `/docs/sdk/${line}$`,
+        `/docs/sdk/${line}.md`,
+      ]),
+      ...retiredReleases.map((version) => `/docs/sdk/${version}/compatibility`),
+    ],
   };
 }
 
@@ -119,8 +125,13 @@ export function retiredReferenceRules(
  * retired versions moves with every release that is compiled.
  */
 export function robotsRules(): RobotsRules {
-  const retired = sdkVersions().filter((version) => !isIndexedVersion(version));
-  const reference = retiredReferenceRules(retired, new Set(versionsWithNotes()));
+  const retiredLines = sdkDocVersions().filter((line) => !isIndexedVersion(line));
+  // `main` is a line as well as a directory, and the line rule already covers
+  // everything under it.
+  const retiredReleases = sdkVersions().filter(
+    (version) => version !== MAIN && !isIndexedVersion(version)
+  );
+  const reference = retiredReferenceRules(retiredLines, retiredReleases);
   return {
     allow: ['/', ...reference.allow],
     disallow: [...DISALLOW, ...reference.disallow],

@@ -2,7 +2,7 @@ import { OlderVersionNotice, VersionSwitcher } from '@/components/docs/version-s
 import { InstallRow } from '@/components/downloads/install-row';
 import { OsIconDefs } from '@/components/downloads/os-icon';
 import { HoverPrefetchLink } from '@/components/hover-prefetch-link';
-import { sdkIndex, sdkToolchain, MAIN } from '@/lib/docs/registry';
+import { sdkDocSource, sdkIndex, sdkToolchain, MAIN } from '@/lib/docs/registry';
 import { hasReleaseNote } from '@/lib/docs/release-notes';
 import { newerVersion, versionOptions } from '@/lib/docs/versions';
 import { formatDate } from '@/lib/downloads/format';
@@ -12,7 +12,7 @@ import { notFound } from 'next/navigation';
 /**
  * The type list for one compiled SDK version (TI-79).
  *
- * Two routes render it: `/docs/sdk/13.4.1` pinned under `ApiNav`, and
+ * Two routes render it: `/docs/sdk/13.4` pinned under `ApiNav`, and
  * `/docs/sdk` at the latest version inside the documentation. Only `linkBase`
  * differs - there are no images here, so this needs nothing like the
  * `imageRoot` split that `TypeReference` carries.
@@ -35,7 +35,11 @@ export function VersionIndex({ version, linkBase }: { version: string; linkBase:
 
   const base = linkBase;
   const newer = newerVersion(version);
-  const release = releaseForVersion(version);
+  // The release this line is showing. The date, the install row, the notes and
+  // the compatibility page are all about one release, so they come from it
+  // rather than from the line.
+  const source = sdkDocSource(version) ?? version;
+  const release = releaseForVersion(source);
   const byKind = new Map<string, typeof index.types>();
   for (const t of index.types) {
     byKind.set(t.kind, [...(byKind.get(t.kind) ?? []), t]);
@@ -57,6 +61,11 @@ export function VersionIndex({ version, linkBase }: { version: string; linkBase:
           <p className="mt-2 text-text-muted">
             <span className="font-mono">{version}</span>
             {version === MAIN && ' - compiled from the development branch, not a release'}
+            {source !== version && (
+              <>
+                , as of <span className="font-mono">{source}</span>
+              </>
+            )}
             {/* The date the version this reference documents was published. It
                 comes from the release rather than from the compile, which can
                 be days later and would date the page rather than the SDK. */}
@@ -66,13 +75,10 @@ export function VersionIndex({ version, linkBase }: { version: string; linkBase:
                 Released {formatDate(release.date)}
               </>
             )}
-            {hasReleaseNote(version) && (
+            {hasReleaseNote(source) && (
               <>
                 {' · '}
-                <a
-                  href={`/docs/sdk/${version}/release-notes`}
-                  className="text-link hover:underline"
-                >
+                <a href={`/docs/sdk/${source}/release-notes`} className="text-link hover:underline">
                   Release notes
                 </a>
               </>
@@ -82,13 +88,10 @@ export function VersionIndex({ version, linkBase }: { version: string; linkBase:
                 makes a version compiled makes it captured. Checked anyway -
                 a version compiled before `pnpm registry:toolchain` was run
                 would otherwise link to a 404. */}
-            {sdkToolchain(version) && (
+            {sdkToolchain(source) && (
               <>
                 {' · '}
-                <a
-                  href={`/docs/sdk/${version}/compatibility`}
-                  className="text-link hover:underline"
-                >
+                <a href={`/docs/sdk/${source}/compatibility`} className="text-link hover:underline">
                   Compatibility
                 </a>
               </>

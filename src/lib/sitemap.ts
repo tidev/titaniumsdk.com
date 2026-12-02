@@ -4,7 +4,7 @@ import { guide, indexableGuidePaths } from './docs/guides.ts';
 import { lastUpdated } from './docs/last-updated.ts';
 import { latestPerPlatform } from './docs/module-summary.ts';
 import { listedModuleIds, moduleIndex } from './docs/modules.ts';
-import { latestSdkVersion, sdkIndex, sdkToolchain } from './docs/registry.ts';
+import { latestSdkDocVersion, sdkDocSource, sdkIndex, sdkToolchain } from './docs/registry.ts';
 import { versionsWithNotes } from './docs/release-notes.ts';
 import { canonicalPath, indexedVersions } from './docs/versions.ts';
 import { branchList, MAIN_BRANCH } from './downloads/registry.ts';
@@ -178,7 +178,7 @@ function docs(): MetadataRoute.Sitemap {
  * versions contribute their index only, and only while they are indexed.
  */
 function reference(): MetadataRoute.Sitemap {
-  const latest = latestSdkVersion();
+  const latest = latestSdkDocVersion();
   const types = latest ? (sdkIndex(latest)?.types ?? []) : [];
 
   return [
@@ -212,7 +212,10 @@ function reference(): MetadataRoute.Sitemap {
     // asking it to pick which release's requirements to show someone who did
     // not name a release. The page itself is `noindex` outside this set, so
     // listing more here would contradict it.
+    //
+    // Per release, so each indexed line contributes the release it shows.
     ...[latest, ...indexedVersions().filter((version) => version !== latest)]
+      .map((line) => line && sdkDocSource(line))
       .filter((version): version is string => Boolean(version && sdkToolchain(version)))
       .map((version) => ({
         url: `${SITE_URL}/docs/sdk/${version}/compatibility`,

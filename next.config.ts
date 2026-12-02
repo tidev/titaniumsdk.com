@@ -1,7 +1,7 @@
 import docVersions from './content/doc-versions.json';
 import legacyApi from './src/lib/docs/legacy-api-redirects.json';
 import legacyGuide from './src/lib/docs/legacy-guide-redirects.json';
-import { MAIN, latestSdkVersion } from './src/lib/docs/registry.ts';
+import { MAIN, latestSdkVersion, sdkDocVersions } from './src/lib/docs/registry.ts';
 import { versionsWithNotes } from './src/lib/docs/release-notes.ts';
 import { noindexHeaders } from './src/lib/site.ts';
 import type { NextConfig } from 'next';
@@ -59,6 +59,48 @@ function releaseNotesRedirects() {
     { source: '/docs/sdk/latest/release-notes', destination, permanent: false },
     { source: '/docs/sdk/release-notes', destination, permanent: false },
   ];
+}
+
+/**
+ * The release-numbered reference, folded onto its minor line.
+ *
+ * The reference is published per line: `/docs/sdk/14.0` shows the newest
+ * compiled patch of 14.0, because a patch release does not change the API
+ * (see `docVersionOf` in `src/lib/docs/registry.ts`). Every address that names
+ * a release - the index, a type, either's Markdown copy - moves to the same
+ * page on the line.
+ *
+ * One rule set per line rather than per release, matching any patch number.
+ * That covers a patch released before its reference is compiled, and the
+ * newer patch is still the right answer for it.
+ *
+ * Two pages under a release stay where they are, because they really do
+ * differ from one patch to the next: the release notes and the compatibility
+ * table. The type rule's lookahead leaves both alone, `.md` spelling included.
+ *
+ * Permanent: `/docs/sdk/14.0` is a fixed address that will show 14.0's newest
+ * patch for good, unlike `/docs/sdk`, which moves with every release.
+ */
+function sdkLineRedirects() {
+  const escape = (line: string) => line.replace(/\./g, String.raw`\.`);
+  return sdkDocVersions()
+    .filter((line) => line !== MAIN)
+    .flatMap((line) => {
+      const release = `:release(${escape(line)}\\.\\d+)`;
+      return [
+        { source: `/docs/sdk/${release}`, destination: `/docs/sdk/${line}`, permanent: true },
+        {
+          source: `/docs/sdk/${release}.md`,
+          destination: `/docs/sdk/${line}.md`,
+          permanent: true,
+        },
+        {
+          source: `/docs/sdk/${release}/:type((?!(?:release-notes|compatibility)(?:\\.md)?$)[^/]+)`,
+          destination: `/docs/sdk/${line}/:type`,
+          permanent: true,
+        },
+      ];
+    });
 }
 
 /**
@@ -290,6 +332,7 @@ const nextConfig: NextConfig = {
   redirects: async () => {
     const rules = [
       ...latestRedirects(),
+      ...sdkLineRedirects(),
       ...docsVersionRedirects(),
       ...legacyApiRedirects(),
       ...legacyGuideRedirects(),

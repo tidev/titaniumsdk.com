@@ -13,7 +13,7 @@ import { navTypes } from '@/lib/docs/tree';
  * Since TI-79 the segment is not always a version. `/docs/sdk/Titanium.UI.Button`
  * is a type at the latest release and belongs inside the documentation, so it
  * brings its own `DocsShell` and passes through here untouched. This layout is
- * what makes `/docs/sdk/13.4.1` the standalone browser it is meant to be.
+ * what makes `/docs/sdk/13.4` the standalone browser it is meant to be.
  */
 export default async function SdkLayout({ children, params }: LayoutProps<'/docs/sdk/[segment]'>) {
   const { segment } = await params;

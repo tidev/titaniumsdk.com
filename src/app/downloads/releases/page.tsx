@@ -1,6 +1,6 @@
 import { BuildList } from '@/components/downloads/build-list';
 import { hasReleaseNote } from '@/lib/docs/release-notes';
-import { isCompiled } from '@/lib/docs/versions';
+import { canonicalPath, isCompiled } from '@/lib/docs/versions';
 import { allReleases, latestRelease } from '@/lib/downloads/registry';
 import { SITE_URL } from '@/lib/site';
 import type { Metadata } from 'next';
@@ -84,7 +84,7 @@ export default function ReleasesPage() {
         // preceded.
         apiHref={(build) =>
           !build.prerelease && build.version && isCompiled(build.version)
-            ? `/docs/sdk/${build.version}`
+            ? canonicalPath(build.version)
             : null
         }
       />

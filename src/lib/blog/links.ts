@@ -1,7 +1,7 @@
 import { type Problem } from '../docs/guides.ts';
 import { allPaths } from '../docs/ia.ts';
 import { renderMarkdown } from '../docs/markdown.ts';
-import { latestSdkVersion, sdkToolchain, sdkTypeNames, sdkVersions } from '../docs/registry.ts';
+import { docVersionFor, latestSdkVersion, sdkToolchain, sdkTypeNames } from '../docs/registry.ts';
 import { releaseNote } from '../docs/release-notes.ts';
 import { PLACEHOLDER } from './placeholder.ts';
 import { activeCategories, allPosts, allTags, pageCount } from './posts.ts';
@@ -151,8 +151,10 @@ function unresolvedDocs(rest: string[]): string | null {
   }
 
   const [, first, second] = rest;
-  const versions = sdkVersions();
   const latest = latestSdkVersion();
+  // The line a version segment serves, whether it is spelled as the line
+  // (`13.4`) or as one of its releases (`13.4.1`, which redirects there).
+  const line = first ? docVersionFor(first) : null;
 
   // Release notes first, and against their own version list. They are a static
   // segment beside `[type]` and go back to 8.0.0, while only the twenty
@@ -171,13 +173,14 @@ function unresolvedDocs(rest: string[]): string | null {
 
   // Unversioned: `/docs/sdk/<Type>` at the latest release.
   if (rest.length === 2) {
-    if (versions.includes(first)) return null;
+    if (line) return null;
     if (latest && sdkTypeNames(latest).has(first)) return null;
     return 'no such SDK version or type';
   }
 
-  if (rest.length === 3 && versions.includes(first)) {
-    return sdkTypeNames(first).has(second) ? null : `no such type in SDK ${first}`;
+  // Checked at the line, which is where the link lands either way.
+  if (rest.length === 3 && line) {
+    return sdkTypeNames(line).has(second) ? null : `no such type in SDK ${line}`;
   }
 
   return 'not a route the SDK reference serves';

@@ -16,9 +16,18 @@ import {
   moduleApiIndex,
   moduleIndex,
 } from './modules.ts';
-import { latestSdkVersion, MAIN, resolveVersion, sdkIndex, sdkType } from './registry.ts';
+import {
+  latestSdkDocVersion,
+  latestSdkVersion,
+  MAIN,
+  resolveVersion,
+  sdkDocSource,
+  sdkIndex,
+  sdkType,
+} from './registry.ts';
 import { currentTiNamespace } from './ti-namespace.ts';
 import { viewOf } from './type-view.ts';
+import { canonicalPath } from './versions.ts';
 
 /**
  * The machine-readable corpus: `/llms.txt`, `/llms-full.txt`, and a `.md`
@@ -97,6 +106,16 @@ function banner(): string[] {
 }
 
 const url = (path: string): string => `${SITE_URL}${path}`;
+
+/**
+ * A reference version as a reader should see it: the line, and the release
+ * it is showing. `14.0 (as of 14.0.1)`, since an agent quoting the page needs
+ * to know which patch the text came from.
+ */
+function versionLabel(version: string): string {
+  const source = sdkDocSource(version);
+  return source && source !== version ? `${version} (as of ${source})` : version;
+}
 
 /** A page's markdown address. Every documentation path has one. */
 const mdUrl = (path: string): string => `${SITE_URL}${path}.md`;
@@ -377,14 +396,14 @@ export function typeMarkdown(version: string, name: string): string | undefined 
   if (!type) return undefined;
 
   const view = viewOf((n) => sdkType(version, n), type);
-  const base = version === latestSdkVersion() ? '/docs/sdk' : `/docs/sdk/${version}`;
+  const base = canonicalPath(version);
 
   const out = [`# ${type.name}`, ''];
   if (type.summary) out.push(`> ${type.summary.replace(/\s+/g, ' ').trim()}`, '');
 
   const facts = [
     `Source: ${url(`${base}/${type.name}`)}`,
-    `Titanium SDK version: ${version}`,
+    `Titanium SDK version: ${versionLabel(version)}`,
     `Kind: ${type.kind}`,
     `Platforms: ${platformList(type.platforms)}`,
   ];
@@ -449,11 +468,11 @@ export function sdkIndexMarkdown(version: string): string | undefined {
   const index = sdkIndex(version);
   if (!index) return undefined;
 
-  const base = version === latestSdkVersion() ? '/docs/sdk' : `/docs/sdk/${version}`;
+  const base = canonicalPath(version);
   const out = [
     `# Titanium API ${version}`,
     '',
-    `> Every type in the Titanium SDK ${version} reference: ${index.counts.types} types and ${index.counts.members} members.`,
+    `> Every type in the Titanium SDK ${versionLabel(version)} reference: ${index.counts.types} types and ${index.counts.members} members.`,
     '',
     ...banner().map((line) => `- ${line}`),
     '- Fetch any single type in full by following its link below.',
@@ -615,7 +634,7 @@ function rawMarkdownFor(path: string): string | undefined {
     if (segments.length > 3) return undefined;
     const [, first, second] = segments;
     if (!first) {
-      const latest = latestSdkVersion();
+      const latest = latestSdkDocVersion();
       return latest ? sdkIndexMarkdown(latest) : undefined;
     }
 
@@ -623,7 +642,7 @@ function rawMarkdownFor(path: string): string | undefined {
     if (second) return version ? typeMarkdown(version, second) : undefined;
     if (version) return sdkIndexMarkdown(version);
 
-    const latest = latestSdkVersion();
+    const latest = latestSdkDocVersion();
     return latest ? typeMarkdown(latest, first) : undefined;
   }
 

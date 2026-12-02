@@ -1,7 +1,7 @@
 import type { ApiType, Member } from '../registry/index.ts';
 import { anchorFor, memberAnchor, type ApiLinker } from './links.ts';
 import { externalSdkVersion, moduleApiIndex, moduleApiType, moduleRelease } from './modules.ts';
-import { latestSdkVersion, resolveVersion, sdkTypeNames } from './registry.ts';
+import { docVersionFor, latestSdkDocVersion, sdkTypeNames } from './registry.ts';
 import { viewOf, type TypeReader, type TypeView } from './type-view.ts';
 
 /**
@@ -24,7 +24,7 @@ export type ModuleReference = {
   types: TypeView[];
   /** Every type name on the page, for resolving a cross-reference to an anchor. */
   names: ReadonlySet<string>;
-  /** The SDK version cross-repo references were compiled against and link to. */
+  /** The SDK line cross-repo references link to, e.g. `13.4`. */
   sdkVersion: string | null;
 };
 
@@ -132,9 +132,10 @@ export function buildModuleReference(
     sources,
     types,
     names: new Set(merged.keys()),
-    // The recorded SDK is what the references were checked against; it is only
-    // usable if the site still compiles that version.
-    sdkVersion: (recorded && resolveVersion(recorded)) || latestSdkVersion(),
+    // The recorded SDK is what the references were checked against. Links go
+    // to its line, which is where the reference for that release lives now,
+    // and only if the site publishes that line.
+    sdkVersion: (recorded && docVersionFor(recorded)) || latestSdkDocVersion(),
   };
 }
 

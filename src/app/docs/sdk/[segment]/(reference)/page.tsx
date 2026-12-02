@@ -1,7 +1,13 @@
 import { DocsShell } from '@/components/docs/docs-shell';
 import { TypeReference } from '@/components/docs/type-reference';
 import { VersionIndex } from '@/components/docs/version-index';
-import { latestSdkVersion, resolveVersion, sdkType, sdkVersions } from '@/lib/docs/registry';
+import {
+  latestSdkDocVersion,
+  resolveVersion,
+  sdkDocSource,
+  sdkDocVersions,
+  sdkType,
+} from '@/lib/docs/registry';
 import { buildTypeView } from '@/lib/docs/type-view';
 import { canonicalPath, isIndexedVersion } from '@/lib/docs/versions';
 import { markdownAlternate } from '@/lib/markdown-copy';
@@ -13,7 +19,7 @@ import { notFound } from 'next/navigation';
 /**
  * One segment under `/docs/sdk`, which is either a version or a type (TI-79).
  *
- * `/docs/sdk/13.4.1` is a pinned version index; `/docs/sdk/Titanium.UI.Button`
+ * `/docs/sdk/13.4` is a pinned version index; `/docs/sdk/Titanium.UI.Button`
  * is a type at the latest version, inside the documentation. Next allows one
  * dynamic name per level, so a single route has to tell them apart.
  *
@@ -33,7 +39,7 @@ import { notFound } from 'next/navigation';
 export const dynamicParams = true;
 
 export function generateStaticParams() {
-  return sdkVersions().map((segment) => ({ segment }));
+  return sdkDocVersions().map((segment) => ({ segment }));
 }
 
 export async function generateMetadata({
@@ -57,7 +63,7 @@ export async function generateMetadata({
     };
   }
 
-  const latest = latestSdkVersion();
+  const latest = latestSdkDocVersion();
   const view = latest && buildTypeView((name) => sdkType(latest, name), segment);
   if (!view) return {};
   return {
@@ -78,7 +84,7 @@ export default async function SegmentPage({ params }: PageProps<'/docs/sdk/[segm
     return <VersionIndex version={version} linkBase={`/docs/sdk/${version}`} />;
   }
 
-  const latest = latestSdkVersion();
+  const latest = latestSdkDocVersion();
   if (!latest) notFound();
 
   return (
@@ -88,7 +94,7 @@ export default async function SegmentPage({ params }: PageProps<'/docs/sdk/[segm
         typeName={segment}
         linkBase="/docs/sdk"
         // Versioned, always: `assets.json` is keyed that way. See TypeReference.
-        imageRoot={`/docs/sdk/${latest}`}
+        imageRoot={`/docs/sdk/${sdkDocSource(latest) ?? latest}`}
       />
     </DocsShell>
   );

@@ -3,6 +3,7 @@ import { VersionSwitcher } from '@/components/docs/version-switcher';
 import { announcement } from '@/lib/blog/announcements';
 import { formatDate } from '@/lib/docs/format';
 import { releaseNote, versionsWithNotes } from '@/lib/docs/release-notes';
+import { canonicalPath, isCompiled } from '@/lib/docs/versions';
 import { SITE_URL } from '@/lib/site';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -59,9 +60,17 @@ export default async function ReleaseNotes({
     <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-sm text-text-subtle">
-          <Link href={`/docs/sdk/${version}`} className="text-link hover:underline">
-            SDK {version}
-          </Link>{' '}
+          {/* The reference for this release's line, which is the newest patch
+              of it rather than this one. Most notes predate the compiled
+              reference (it starts at 12.5.0), so those get plain text rather
+              than a link to a 404. */}
+          {isCompiled(version) ? (
+            <Link href={canonicalPath(version)} className="text-link hover:underline">
+              SDK {version}
+            </Link>
+          ) : (
+            <>SDK {version}</>
+          )}{' '}
           · Release notes
         </p>
         {/* Every option lands on that version's *reference*, not its notes:
