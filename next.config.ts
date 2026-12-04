@@ -326,6 +326,17 @@ const markdownSuffix = [
 ];
 
 const nextConfig: NextConfig = {
+  /**
+   * `.next/standalone`: a `server.js` and only the files the traced routes
+   * read, `node_modules` included, so the container image (`Dockerfile`)
+   * carries no package manager and no dev dependencies (TI-111).
+   *
+   * Unconditional, so a local `pnpm build` is the same build the image runs.
+   * Vercel ignores it: it reads the same traces to build its functions, which
+   * is also why a file the traces miss would fail on Vercel and in the
+   * container alike, rather than in one of them.
+   */
+  output: 'standalone',
   reactCompiler: true,
   headers: async () => [...registryApiHeaders(), ...noindexHeaders()],
   rewrites: async () => ({ beforeFiles: [...hideInternalReadme, ...markdownSuffix] }),
