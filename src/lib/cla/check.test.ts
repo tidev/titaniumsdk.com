@@ -1,35 +1,73 @@
-import { hasSignedCLA } from './check.ts';
-import signers from './signers.json' with { type: 'json' };
+import { clearCheckCache, hasSignedCLA } from './check.ts';
+import { fakeGitHub, json, notFound } from './fake-github.test-helper.ts';
+import { GitHubUnavailable } from './github.ts';
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
+
+const RECORD = 'GET /repos/tidev/cla-signatures/contents/signers/m/m1ga.json';
+const REPO = 'GET /repos/tidev/cla-signatures';
 
 describe('hasSignedCLA', () => {
-  test('knows a signer, whatever the case', () => {
-    assert.equal(hasSignedCLA('cb1kenobi'), true);
-    assert.equal(hasSignedCLA('Hansemannn'), true);
-    assert.equal(hasSignedCLA(' m1ga '), true);
+  let github: ReturnType<typeof fakeGitHub> | undefined;
+  beforeEach(() => clearCheckCache());
+  afterEach(() => github?.restore());
+
+  test('knows a signer from their record, whatever the case', async () => {
+    github = fakeGitHub({ [RECORD]: () => new Response('{"login":"m1ga"}') });
+    assert.equal(await hasSignedCLA(' M1ga '), true);
   });
 
-  test('does not know anybody else', () => {
-    assert.equal(hasSignedCLA('octocat'), false);
-    assert.equal(hasSignedCLA(''), false);
-    assert.equal(hasSignedCLA('constructor'), false);
-  });
-});
-
-describe('signers.json', () => {
-  // A capital letter or a duplicate would never match, because lookups are
-  // lowercased, and the miss would only show up as a failed check on somebody's
-  // pull request.
-  test('is lowercase, unique and sorted', () => {
-    for (const name of signers) assert.equal(name, name.trim().toLowerCase(), name);
-    assert.equal(new Set(signers).size, signers.length);
-    assert.deepEqual([...signers].sort(), signers);
+  test('says no when there is no record', async () => {
+    github = fakeGitHub({ [RECORD]: notFound, [REPO]: () => json({ private: true }) });
+    assert.equal(await hasSignedCLA('m1ga'), false);
   });
 
-  // Names only. The records behind them carry email addresses, and this
-  // repository is public.
-  test('holds usernames and nothing else', () => {
-    for (const name of signers) assert.match(name, /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/, name);
+  test('remembers a yes, and never a no', async () => {
+    let signed = false;
+    github = fakeGitHub({
+      [RECORD]: () => (signed ? new Response('{}') : notFound()),
+      [REPO]: () => json({}),
+    });
+    assert.equal(await hasSignedCLA('m1ga'), false);
+    signed = true;
+    assert.equal(await hasSignedCLA('m1ga'), true);
+    signed = false;
+    assert.equal(await hasSignedCLA('m1ga'), true, 'a yes is remembered');
+    assert.equal(github.calls.filter((c) => c === RECORD).length, 2);
+  });
+
+  test('answers names that cannot be logins without asking GitHub', async () => {
+    github = fakeGitHub({});
+    for (const name of ['', 'a/b', '../x', 'dependabot[bot]', 'x'.repeat(40)]) {
+      assert.equal(await hasSignedCLA(name), false, name);
+    }
+    assert.deepEqual(github.calls, []);
+  });
+
+  test('throws, rather than saying no, when GitHub is down', async () => {
+    github = fakeGitHub({ [RECORD]: () => json({}, 502) });
+    await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
+  });
+
+  test('throws when GitHub cannot be reached at all', async () => {
+    github = fakeGitHub({
+      [RECORD]: () => {
+        throw new TypeError('fetch failed');
+      },
+    });
+    await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
+  });
+
+  // A private repository the token can't see is a 404 too. Taking that as "not
+  // signed" would fail every pull request in the org as unsigned.
+  test('throws when the token cannot see the repository', async () => {
+    github = fakeGitHub({ [RECORD]: notFound, [REPO]: notFound });
+    await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
+  });
+
+  test('throws when no credentials are configured', async () => {
+    github = fakeGitHub({});
+    delete process.env.CLA_GITHUB_TOKEN;
+    await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
   });
 });

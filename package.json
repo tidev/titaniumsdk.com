@@ -46,12 +46,15 @@
     "tokens": "node scripts/generate-tokens.ts && oxfmt src/app/globals.css"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@radix-ui/react-select": "^2.4.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.0",
     "dotenv": "18.0.9",
     "markdown-it": "15.0.3",
     "next": "16.4.5",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "posthog-js": "^1.447.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

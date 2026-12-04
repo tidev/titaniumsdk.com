@@ -16,6 +16,12 @@ import { join } from 'node:path';
  *   node scripts/fetch-fonts.ts [--check]
  *
  * IBM Plex is SIL Open Font License 1.1; the licence sits beside the fonts.
+ *
+ * Also vendors the two TrueType files the signed CLA is rendered with, into
+ * `src/lib/cla/assets/` (TI-106). pdf-lib embeds TrueType rather than woff2,
+ * and needs the whole of Plex Sans rather than the latin slice, so they come
+ * from their projects' repositories at a pinned revision instead. Hurricane is
+ * OFL 1.1 too, and its licence is beside it.
  */
 
 const OUT = join(import.meta.dirname, '../src/fonts');
@@ -65,8 +71,43 @@ function subsetUrl(css: string, subset: string): string {
   throw new Error(`no ${subset} @font-face in stylesheet`);
 }
 
+/** Whole TrueType files, at a pinned revision so `--check` means something. */
+const CLA_ASSETS = join(import.meta.dirname, '../src/lib/cla/assets');
+const TRUETYPE = [
+  {
+    file: 'IBMPlexSans-Regular.ttf',
+    url: 'https://raw.githubusercontent.com/IBM/plex/%40ibm%2Fplex-sans%401.3.6/packages/plex-sans/fonts/complete/ttf/IBMPlexSans-Regular.ttf',
+  },
+  {
+    file: 'Hurricane-Regular.ttf',
+    url: 'https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/hurricane/Hurricane-Regular.ttf',
+  },
+];
+
 const checkOnly = process.argv.includes('--check');
 const stale: string[] = [];
+
+/** Writes `bytes` to `path` unless they're already there, and reports which. */
+function vendor(path: string, file: string, bytes: Buffer) {
+  let current: Buffer | undefined;
+  try {
+    current = readFileSync(path);
+  } catch {
+    /* not vendored yet */
+  }
+
+  const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+  if (current?.equals(bytes)) {
+    console.log(`  ok    ${file}  ${bytes.length} bytes  sha256:${digest}`);
+    return;
+  }
+
+  stale.push(file);
+  if (!checkOnly) writeFileSync(path, bytes);
+  console.log(
+    `  ${checkOnly ? 'stale' : 'wrote'} ${file}  ${bytes.length} bytes  sha256:${digest}`
+  );
+}
 
 for (const { file, url } of FAMILIES) {
   const css = await fetch(url, { headers: { 'User-Agent': UA } }).then((r) => {
@@ -78,25 +119,13 @@ for (const { file, url } of FAMILIES) {
   if (!res.ok) throw new Error(`font file -> ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
 
-  const path = join(OUT, file);
-  let current: Buffer | undefined;
-  try {
-    current = readFileSync(path);
-  } catch {
-    /* not vendored yet */
-  }
+  vendor(join(OUT, file), file, bytes);
+}
 
-  const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-  if (current?.equals(bytes)) {
-    console.log(`  ok    ${file}  ${bytes.length} bytes  sha256:${digest}`);
-    continue;
-  }
-
-  stale.push(file);
-  if (!checkOnly) writeFileSync(path, bytes);
-  console.log(
-    `  ${checkOnly ? 'stale' : 'wrote'} ${file}  ${bytes.length} bytes  sha256:${digest}`
-  );
+for (const { file, url } of TRUETYPE) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+  vendor(join(CLA_ASSETS, file), file, Buffer.from(await res.arrayBuffer()));
 }
 
 if (checkOnly && stale.length) {

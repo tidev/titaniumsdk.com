@@ -67,12 +67,13 @@ function site(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_URL}/`, changeFrequency: 'weekly', priority: 1 },
     { url: `${SITE_URL}/contribute`, changeFrequency: 'monthly', priority: 0.5 },
+    // Yearly: the agreement is versioned, and a new version is a rare event.
+    { url: `${SITE_URL}/contribute/cla`, changeFrequency: 'yearly', priority: 0.4 },
     // TiDev's document, hosted here because this is where its readers are.
     // Yearly: it has not changed since it was written, and it is not meant to.
     { url: `${SITE_URL}/code-of-conduct`, changeFrequency: 'yearly', priority: 0.3 },
-    // Moved here when the foundation's own domain was lost. `/contribute/cla`
-    // joins it once it is more than a placeholder. `/donate` is a redirect into
-    // `/contribute`, so it is not listed.
+    // Moved here when the foundation's own domain was lost. `/donate` is a
+    // redirect into `/contribute`, so it is not listed.
     { url: `${SITE_URL}/legal`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${SITE_URL}/slack`, changeFrequency: 'yearly', priority: 0.4 },
     // The human page. `/registry/` with the slash is the JSON API, which
