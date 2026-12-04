@@ -48,6 +48,20 @@ function signerPath(login: string, ext: 'json' | 'pdf'): string {
   return `signers/${login[0]}/${login}.${ext}`;
 }
 
+/**
+ * The logins with a record, picked out of the signatures repository's file
+ * list. Anything not at a record's path, as `signerPath` builds it, is
+ * ignored.
+ */
+export function signersIn(paths: string[]): Set<string> {
+  const logins = new Set<string>();
+  for (const path of paths) {
+    const match = /^signers\/([a-z\d])\/(([a-z\d])[a-z\d-]{0,38})\.json$/.exec(path);
+    if (match && match[1] === match[3]) logins.add(match[2]);
+  }
+  return logins;
+}
+
 /** The signer's record, or `null` if they haven't signed. */
 export async function findRecord(login: string, ref?: string): Promise<SignatureRecord | null> {
   const bytes = await readFile(signerPath(login, 'json'), ref);

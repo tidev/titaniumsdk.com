@@ -1,5 +1,11 @@
 import { fakeGitHub, json, notFound } from './fake-github.test-helper.ts';
-import { AlreadySigned, commitSignature, normalizeLogin, type SignatureRecord } from './store.ts';
+import {
+  AlreadySigned,
+  commitSignature,
+  normalizeLogin,
+  type SignatureRecord,
+  signersIn,
+} from './store.ts';
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 
@@ -107,5 +113,22 @@ describe('normalizeLogin', () => {
     for (const name of ['', '-x', 'a.b', 'a/b', '..', 'x'.repeat(40)]) {
       assert.equal(normalizeLogin(name), null, name);
     }
+  });
+});
+
+describe('signersIn', () => {
+  test('picks the logins out of the record paths, and nothing else', () => {
+    const logins = signersIn([
+      '.gitattributes',
+      'README.md',
+      'signers/a/abentley8.json',
+      'signers/a/abentley8.pdf',
+      'signers/m/m1ga.json',
+      'signers/x/m1ga.json',
+      'signers/M/Mixed.json',
+      'signers/o/octocat.json.bak',
+      'other/o/octocat.json',
+    ]);
+    assert.deepEqual([...logins].sort(), ['abentley8', 'm1ga']);
   });
 });

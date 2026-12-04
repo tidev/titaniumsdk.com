@@ -1,3 +1,4 @@
+import { rememberSigner } from '@/lib/cla/check';
 import { agreementDate } from '@/lib/cla/date';
 import { GitHubUnavailable } from '@/lib/cla/github';
 import { renderSignedCla, unsupportedCharacters } from '@/lib/cla/pdf';
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
       source: 'titaniumsdk.com',
     };
     await commitSignature(record, pdf);
+    rememberSigner(record.login);
 
     return Response.json(
       { signedAt: record.signedAt, date: agreementDate(signedAt), claVersion: CLA_VERSION },

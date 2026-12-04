@@ -15,8 +15,9 @@ import { hasSignedCLA } from '@/lib/cla/check';
  * Not under `/api`, which is where tidev.io had it: `next.config.ts` explains
  * why no route handler may live there in this repo.
  *
- * Never cached by HTTP. `hasSignedCLA` remembers "yes" answers itself, and
- * nothing may remember a "no": somebody who has just signed would keep failing.
+ * Never cached by HTTP. `hasSignedCLA` keeps its own list of signers, and
+ * re-reads it before saying no. Nothing else may remember a "no": somebody who
+ * has just signed would keep failing.
  */
 export async function GET(_req: Request, ctx: RouteContext<'/contribute/cla/check/[username]'>) {
   const { username } = await ctx.params;

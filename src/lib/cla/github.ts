@@ -104,6 +104,8 @@ interface RequestOptions {
   /** The whole Authorization header. Defaults to the repository token. */
   auth?: string;
   accept?: string;
+  /** Any further request headers. */
+  headers?: Record<string, string>;
   /** Statuses to hand back as `null` instead of throwing. */
   allow?: number[];
 }
@@ -129,6 +131,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
         Authorization: auth,
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'titaniumsdk.com',
+        ...options.headers,
         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -178,6 +181,45 @@ export async function readFile(path: string, ref?: string): Promise<Uint8Array |
   }
   if (!res.ok) throw new GitHubError(res.status, `GitHub answered ${res.status} reading ${path}`);
   return new Uint8Array(await res.arrayBuffer());
+}
+
+/** Every file on the signatures branch, as `listFiles` reads it. */
+export interface FileList {
+  paths: string[];
+  /** Hand it back to `listFiles`, which answers `null` while nothing has changed. */
+  etag: string | null;
+  /** GitHub's own flag: a tree over 100,000 entries or 7 MB comes back incomplete. */
+  truncated: boolean;
+}
+
+/**
+ * The path of every file on the signatures branch, from one request: the
+ * branch's tree, read recursively.
+ *
+ * Sends `etag`, if given, as `If-None-Match`, and answers `null` when nothing
+ * has changed since. GitHub doesn't count a 304 against the rate limit, so
+ * asking often costs nothing until somebody signs.
+ *
+ * There is no "not found" answer here: a 404 means the token can't see the
+ * repository or the branch isn't there, and that is an outage.
+ */
+export async function listFiles(etag?: string): Promise<FileList | null> {
+  const { owner, repo, branch } = signaturesRepo();
+  const path = `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+  const res = await send(path, { headers: etag ? { 'If-None-Match': etag } : undefined });
+  if (res.status === 304) return null;
+  if (res.status === 404) {
+    throw new GitHubUnavailable(
+      `${owner}/${repo}@${branch} is not visible to the configured token, or the branch does not exist`
+    );
+  }
+  if (!res.ok) throw new GitHubError(res.status, `GitHub answered ${res.status} for GET ${path}`);
+  const tree = (await res.json()) as { tree: { path: string; type: string }[]; truncated: boolean };
+  return {
+    paths: tree.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path),
+    etag: res.headers.get('etag'),
+    truncated: tree.truncated,
+  };
 }
 
 let repoReachableUntil = 0;
