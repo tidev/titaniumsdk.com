@@ -1,4 +1,14 @@
 import { agreementDate } from './date.ts';
+import {
+  COLUMN_WIDTH,
+  COUNTERSIGNATURE_HEIGHT,
+  ROWS,
+  SIGNATURE_BOX,
+  SIGNATURE_PAGE,
+  SIGNER_X,
+  TEXT_SIZE,
+  TIDEV_X,
+} from './layout.ts';
 import { CLA_VERSION } from './store.ts';
 import fontkit from '@pdf-lib/fontkit';
 import { readFile } from 'node:fs/promises';
@@ -86,22 +96,6 @@ export async function unsupportedCharacters(
   }
   return [...missing];
 }
-
-/** The signature page is the template's fifth. Coordinates are from its top-left, in points. */
-const SIGNATURE_PAGE = 4;
-const TIDEV_X = 80;
-const SIGNER_X = 314;
-const COLUMN_WIDTH = 210;
-/**
- * Where signatures sit: on the line at `y`, up to this size. TiDev's is kept
- * at the old site's 20 points high. A drawn signature gets 34, which is the
- * room between the line and the column heading, because a signature drawn
- * with a finger is mostly empty space and shrinks a lot to fit.
- */
-const SIGNATURE_BOX = { y: 188, width: 210, height: 34 };
-const COUNTERSIGNATURE_HEIGHT = 20;
-const ROWS = { name: 248, title: 306, company: 364, email: 422, date: 480, login: 538 };
-const TEXT_SIZE = 10;
 
 export async function renderSignedCla(signer: Signer): Promise<Uint8Array> {
   const [template, countersignature, { body, signature }] = await Promise.all([

@@ -1,7 +1,7 @@
 'use client';
 
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
  * The agreement itself, every page, drawn from the same PDF people download
@@ -19,8 +19,23 @@ import { useEffect, useRef, useState } from 'react';
  * `pages` reserves the space before pdf.js has loaded, as letter-sized boxes.
  * Without it the page grows by five sheets of paper a moment after loading,
  * and somebody sent to `#sign` by the sign-in callback lands mid-agreement.
+ *
+ * `lastPage` is laid over the final page, the signature page: the signing
+ * form's fields, which position themselves against it. It's a size container,
+ * so they can tell whether there's room to sit on the page's own lines or
+ * whether to stack beneath it. `lastPageId` names that page, for links to it.
  */
-export function Agreement({ src, pages }: { src: string; pages: number }) {
+export function Agreement({
+  src,
+  pages,
+  lastPage,
+  lastPageId,
+}: {
+  src: string;
+  pages: number;
+  lastPage?: ReactNode;
+  lastPageId?: string;
+}) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -50,16 +65,24 @@ export function Agreement({ src, pages }: { src: string; pages: number }) {
 
   if (failed) {
     return (
-      <p
-        role="status"
-        className="rounded-lg border border-border bg-surface/40 p-5 text-text-muted"
-      >
-        The agreement couldn&apos;t be shown here.{' '}
-        <a href={src} className="text-link hover:underline">
-          Download the PDF
-        </a>{' '}
-        to read it.
-      </p>
+      <>
+        <p
+          role="status"
+          className="rounded-lg border border-border bg-surface/40 p-5 text-text-muted"
+        >
+          The agreement couldn&apos;t be shown here.{' '}
+          <a href={src} className="text-link hover:underline">
+            Download the PDF
+          </a>{' '}
+          to read it.
+        </p>
+        {/* No page to sit on, and no size container, so the fields stack. */}
+        {lastPage && (
+          <div id={lastPageId} className="mt-6 scroll-mt-20">
+            {lastPage}
+          </div>
+        )}
+      </>
     );
   }
 
@@ -69,7 +92,8 @@ export function Agreement({ src, pages }: { src: string; pages: number }) {
         {Array.from({ length: pages }, (_, i) => (
           <li
             key={i}
-            className="flex aspect-[8.5/11] items-center justify-center rounded-md border border-border bg-surface/40 text-sm text-text-subtle"
+            id={i === pages - 1 ? lastPageId : undefined}
+            className="flex aspect-[8.5/11] scroll-mt-20 items-center justify-center rounded-md border border-border bg-surface/40 text-sm text-text-subtle"
           >
             {i === 0 && 'Loading the agreement…'}
           </li>
@@ -80,16 +104,31 @@ export function Agreement({ src, pages }: { src: string; pages: number }) {
 
   return (
     <ol className="space-y-6">
-      {Array.from({ length: doc.numPages }, (_, i) => (
-        <li key={i}>
-          <Page doc={doc} number={i + 1} of={doc.numPages} />
-        </li>
-      ))}
+      {Array.from({ length: doc.numPages }, (_, i) => {
+        const last = i === doc.numPages - 1;
+        return (
+          <li key={i} id={last ? lastPageId : undefined} className="scroll-mt-20">
+            <Page doc={doc} number={i + 1} of={doc.numPages}>
+              {last && lastPage}
+            </Page>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-function Page({ doc, number, of }: { doc: PDFDocumentProxy; number: number; of: number }) {
+function Page({
+  doc,
+  number,
+  of,
+  children,
+}: {
+  doc: PDFDocumentProxy;
+  number: number;
+  of: number;
+  children?: ReactNode;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [text, setText] = useState('');
   const [ratio, setRatio] = useState(11 / 8.5);
@@ -131,7 +170,7 @@ function Page({ doc, number, of }: { doc: PDFDocumentProxy; number: number; of: 
   }, [doc, number]);
 
   return (
-    <section aria-label={`Page ${number} of ${of}`}>
+    <section aria-label={`Page ${number} of ${of}`} className="@container relative">
       <canvas
         ref={canvas}
         aria-hidden
@@ -139,6 +178,7 @@ function Page({ doc, number, of }: { doc: PDFDocumentProxy; number: number; of: 
         style={{ aspectRatio: `1 / ${ratio}` }}
       />
       <div className="sr-only whitespace-pre-line">{text}</div>
+      {children}
     </section>
   );
 }

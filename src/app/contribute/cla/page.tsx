@@ -13,7 +13,8 @@ import type { Metadata } from 'next';
  * the first thing they need to know is whether they have to do anything. So
  * the page says that before anything else: signed in and on file, it says so
  * and offers their copy, with no form; not signed in, it says an existing
- * signature still counts. Only then the agreement, and the form at its end.
+ * signature still counts. Signed in and not on file, it says to read on and
+ * sign at the end: the form is filled in on the agreement's signature page.
  *
  * Rendered per request, because it reads the session cookie. Everything else
  * on the page is the same for everyone.
@@ -49,6 +50,7 @@ export default async function ContributorLicenseAgreementPage({
       lookupFailed = true;
     }
   }
+  const canSign = session && !record && !lookupFailed;
 
   return (
     // Gutters, matching /contribute. This route has no layout of its own.
@@ -76,6 +78,23 @@ export default async function ContributorLicenseAgreementPage({
           )}
           {session && record && (
             <Signed date={signedOn(record)} claVersion={record.claVersion ?? CLA_VERSION} />
+          )}
+          {canSign && (
+            <Notice
+              title={`Signed in as ${session.login}`}
+              footer={
+                <>
+                  Not you? <SignOut />
+                </>
+              }
+            >
+              Read the agreement, then fill in your details on its last page and sign. It takes a
+              couple of minutes.{' '}
+              <a href="#sign" className="text-link hover:underline">
+                Go to the signature page
+              </a>
+              .
+            </Notice>
           )}
           {session && lookupFailed && (
             <Notice tone="warning" title="We can't check your signature right now">
@@ -117,56 +136,44 @@ export default async function ContributorLicenseAgreementPage({
             </a>
           </div>
           <div className="mt-5">
-            <Agreement src={CLA_PDF} pages={CLA_PAGES} />
+            {canSign ? (
+              <SignForm
+                login={session.login}
+                name={session.name}
+                company={session.company}
+                emails={session.emails}
+                claVersion={CLA_VERSION}
+                date={agreementDate(new Date())}
+                src={CLA_PDF}
+                pages={CLA_PAGES}
+              />
+            ) : (
+              <Agreement src={CLA_PDF} pages={CLA_PAGES} />
+            )}
           </div>
         </section>
 
-        {!record && (
+        {!session && (
           <section aria-labelledby="sign-heading" id="sign" className="mt-12 scroll-mt-20">
             <h2 id="sign-heading" className="text-xl font-semibold tracking-tight">
               Sign the agreement
             </h2>
-            {session ? (
-              <>
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted">
-                  <span>
-                    Signing as <strong className="font-medium text-text">{session.login}</strong> on
-                    GitHub.
-                  </span>
-                  <SignOut />
-                </div>
-                {!lookupFailed && (
-                  <div className="mt-6">
-                    <SignForm
-                      login={session.login}
-                      name={session.name}
-                      company={session.company}
-                      emails={session.emails}
-                      claVersion={CLA_VERSION}
-                    />
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-text-muted">
-                  Sign in with GitHub, so the CLA check knows the signature is yours. We read your
-                  username, your public profile and your verified email addresses, and nothing else.
-                </p>
-                <p className="mt-5">
-                  <a
-                    href="/contribute/cla/sign-in"
-                    className="inline-flex rounded-md bg-link px-5 py-2.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
-                    Sign in with GitHub
-                  </a>
-                </p>
-              </>
-            )}
+            <p className="mt-2 text-text-muted">
+              Sign in with GitHub, so the CLA check knows the signature is yours. We read your
+              username, your public profile and your verified email addresses, and nothing else.
+            </p>
+            <p className="mt-5">
+              <a
+                href="/contribute/cla/sign-in"
+                className="inline-flex rounded-md bg-link px-5 py-2.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                Sign in with GitHub
+              </a>
+            </p>
           </section>
         )}
 
-        {session && record && (
+        {session && !canSign && (
           <div className="mt-12">
             <SignOut />
           </div>
@@ -180,10 +187,13 @@ function Notice({
   title,
   tone,
   children,
+  footer,
 }: {
   title: string;
   tone?: 'warning';
   children: React.ReactNode;
+  /** Below the text, outside its paragraph, so it can hold a form. */
+  footer?: React.ReactNode;
 }) {
   return (
     <div
@@ -192,6 +202,7 @@ function Notice({
     >
       <h2 className="text-base font-semibold tracking-tight text-text">{title}</h2>
       <p className="mt-2">{children}</p>
+      {footer && <div className="mt-3 text-sm">{footer}</div>}
     </div>
   );
 }
