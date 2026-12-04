@@ -37,7 +37,7 @@ function repo({ heads = ['head1'], refuse = 0, recordAt = new Set<string>() } = 
       json({ object: { sha: heads[Math.min(reads++, heads.length - 1)] } }),
     [`GET ${RECORD_PATH}`]: (_, url) =>
       recordAt.has(url.searchParams.get('ref')!) ? new Response('{}') : notFound(),
-    'GET /repos/tidev/cla-signatures': () => json({}),
+    'GET /repos/tidev/cla-signatures/branches/main': () => json({}),
     [`GET ${GIT}/commits/head1`]: () => json({ tree: { sha: 'tree1' } }),
     [`GET ${GIT}/commits/head2`]: () => json({ tree: { sha: 'tree2' } }),
     [`POST ${GIT}/trees`]: (body) => (trees.push(body), json({ sha: `newtree${trees.length}` })),

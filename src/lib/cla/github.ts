@@ -183,19 +183,27 @@ export async function readFile(path: string, ref?: string): Promise<Uint8Array |
 let repoReachableUntil = 0;
 
 /**
- * Throws unless the token can see the repository itself.
+ * Throws unless the token can see the repository, and the branch is there.
  *
- * GitHub answers 404 both for a file that isn't there and for a private
- * repository the token can't see. Without this, a token that lost its access
+ * GitHub answers 404 alike for a file that isn't there, for a private
+ * repository the token can't see, and for a branch that doesn't exist. Without
+ * this, a token that lost its access, or a misspelt `CLA_SIGNATURES_BRANCH`,
  * would turn every CLA check into `{ signed: false }`, and every pull request
- * across the org would fail as unsigned instead of as an outage. Checked on
- * the first miss, and then every ten minutes.
+ * across the org would fail as unsigned instead of as an outage. Asking for
+ * the branch covers both, since it 404s too if the repository is out of
+ * sight. Checked on the first miss, and then every ten minutes.
  */
 async function assertRepoReachable() {
   if (Date.now() < repoReachableUntil) return;
-  const { owner, repo } = signaturesRepo();
-  const found = await request<object | null>(`/repos/${owner}/${repo}`, { allow: [404] });
-  if (!found)
-    throw new GitHubUnavailable(`${owner}/${repo} is not visible to the configured token`);
+  const { owner, repo, branch } = signaturesRepo();
+  const found = await request<object | null>(
+    `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`,
+    { allow: [404] }
+  );
+  if (!found) {
+    throw new GitHubUnavailable(
+      `${owner}/${repo}@${branch} is not visible to the configured token, or the branch does not exist`
+    );
+  }
   repoReachableUntil = Date.now() + 10 * 60_000;
 }

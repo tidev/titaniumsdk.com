@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
 const RECORD = 'GET /repos/tidev/cla-signatures/contents/signers/m/m1ga.json';
-const REPO = 'GET /repos/tidev/cla-signatures';
+const REPO = 'GET /repos/tidev/cla-signatures/branches/main';
 
 describe('hasSignedCLA', () => {
   let github: ReturnType<typeof fakeGitHub> | undefined;
@@ -58,9 +58,10 @@ describe('hasSignedCLA', () => {
     await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
   });
 
-  // A private repository the token can't see is a 404 too. Taking that as "not
-  // signed" would fail every pull request in the org as unsigned.
-  test('throws when the token cannot see the repository', async () => {
+  // A private repository the token can't see is a 404 too, and so is a branch
+  // that isn't there. Taking either as "not signed" would fail every pull
+  // request in the org as unsigned.
+  test('throws when the token cannot see the repository, or the branch is missing', async () => {
     github = fakeGitHub({ [RECORD]: notFound, [REPO]: notFound });
     await assert.rejects(hasSignedCLA('m1ga'), GitHubUnavailable);
   });
