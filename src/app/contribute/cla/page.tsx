@@ -136,11 +136,8 @@ export default async function ContributorLicenseAgreementPage({
             <h2 id="agreement" className="text-xl font-semibold tracking-tight">
               {record ? 'Your signed agreement' : 'The agreement'}
             </h2>
-            {record ? (
-              <a href={SIGNED_PDF} className={button}>
-                Download your copy (PDF)
-              </a>
-            ) : (
+            {/* A signer's notice at the top already offers their copy. */}
+            {!record && (
               <a href={CLA_PDF} className={button}>
                 Download (PDF, version {CLA_VERSION})
               </a>
