@@ -98,10 +98,11 @@ export function SignForm(props: SignFormProps) {
   const [signed, setSigned] = useState<{ date: string } | null>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
 
+  // Their copy now, as the page shows it once it has refreshed.
   if (signed) {
     return (
       <>
-        <Agreement src={props.src} pages={props.pages} />
+        <Agreement src="/contribute/cla/download" pages={props.pages} />
         <div className="mt-6">
           <Signed date={signed.date} claVersion={props.claVersion} />
         </div>

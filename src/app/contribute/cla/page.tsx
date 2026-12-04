@@ -12,12 +12,12 @@ import type { Metadata } from 'next';
  * Most people arrive from a failed or pending CLA check on a pull request, and
  * the first thing they need to know is whether they have to do anything. So
  * the page says that before anything else: signed in and on file, it says so
- * and offers their copy, with no form; not signed in, it says an existing
- * signature still counts. Signed in and not on file, it says to read on and
- * sign at the end: the form is filled in on the agreement's signature page.
+ * and offers their copy, and the agreement shown is that copy rather than a
+ * blank one; not signed in, it says an existing signature still counts.
+ * Signed in and not on file, it says to read on and sign at the end: the form
+ * is filled in on the agreement's signature page.
  *
- * Rendered per request, because it reads the session cookie. Everything else
- * on the page is the same for everyone.
+ * Rendered per request, because it reads the session cookie.
  */
 
 export const metadata: Metadata = {
@@ -30,6 +30,11 @@ export const metadata: Metadata = {
 /** Served from `public/`. Also the template signed copies are rendered from. */
 const CLA_PDF = '/contribute/cla/CONTRIBUTOR_CLA_1.2.pdf';
 const CLA_PAGES = 5;
+/**
+ * The signed-in person's own signed copy. Every one on file has the
+ * template's five pages, including the ones imported from tidev.io.
+ */
+const SIGNED_PDF = '/contribute/cla/download';
 
 const button =
   'inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -129,14 +134,23 @@ export default async function ContributorLicenseAgreementPage({
         <section aria-labelledby="agreement" className="mt-12">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="agreement" className="text-xl font-semibold tracking-tight">
-              The agreement
+              {record ? 'Your signed agreement' : 'The agreement'}
             </h2>
-            <a href={CLA_PDF} className={button}>
-              Download (PDF, version {CLA_VERSION})
-            </a>
+            {record ? (
+              <a href={SIGNED_PDF} className={button}>
+                Download your copy (PDF)
+              </a>
+            ) : (
+              <a href={CLA_PDF} className={button}>
+                Download (PDF, version {CLA_VERSION})
+              </a>
+            )}
           </div>
           <div className="mt-5">
-            {canSign ? (
+            {/* Somebody who has signed sees their own copy, not a blank one. */}
+            {record ? (
+              <Agreement src={SIGNED_PDF} pages={CLA_PAGES} />
+            ) : canSign ? (
               <SignForm
                 login={session.login}
                 name={session.name}
