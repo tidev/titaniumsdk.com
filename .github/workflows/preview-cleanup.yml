@@ -1,0 +1,91 @@
+name: Preview cleanup
+
+# The rest of a pull request preview's life (TI-115, docs/hosting.md):
+#
+#   - When the pull request closes, Coolify removes its preview and the
+#     `pr-<number>` image is deleted.
+#   - When it gets a new push, the `preview` label comes off. The label approved
+#     the commit it was added on, not the next one, and taking it off is what
+#     lets a maintainer add it again once they have looked at the new commit.
+#
+# `pull_request_target` rather than `pull_request` so that pull requests from
+# forks are handled too: under `pull_request` they get no secrets and a
+# read-only token. That is safe here only because nothing in this workflow
+# checks out or runs the pull request's code. It reads the pull request's
+# number off the event and calls two APIs. Do not add a checkout step.
+on:
+  pull_request_target:
+    types: [closed, synchronize]
+
+concurrency:
+  group: preview-cleanup-${{ github.event.pull_request.number }}
+
+permissions:
+  packages: write # deleting the preview image
+  pull-requests: write # removing the label
+  issues: write # the same, through the issues API
+
+jobs:
+  remove:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+
+    env:
+      COOLIFY: https://coolify.titaniumsdk.com/api/v1
+      APP: i4m0p75ljmh3asiiqop2lcbp
+      NUMBER: ${{ github.event.pull_request.number }}
+      TOKEN: ${{ secrets.COOLIFY_PREVIEW_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Remove the preview
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TOKEN:-}" ]; then
+            echo "COOLIFY_PREVIEW_TOKEN is unset. Add it under Settings, Secrets and"
+            echo "variables, Actions."
+            exit 1
+          fi
+
+          code=$(curl --silent --show-error --output /dev/stderr --write-out '%{http_code}' \
+            --header "Authorization: Bearer $TOKEN" \
+            --request DELETE "$COOLIFY/applications/$APP/previews/$NUMBER")
+          case "$code" in
+            2??) echo "Removed the preview of #$NUMBER." ;;
+            404) echo "#$NUMBER had no preview." ;;
+            *)
+              echo "Coolify answered $code."
+              exit 1
+              ;;
+          esac
+
+      - name: Delete the preview image
+        run: |
+          set -euo pipefail
+
+          # 404 until the first preview is pushed, which creates the package.
+          versions=$(gh api --paginate \
+            "orgs/tidev/packages/container/titaniumsdk.com-preview/versions" \
+            --jq ".[] | select(.metadata.container.tags | index(\"pr-$NUMBER\")) | .id" \
+            2>/dev/null || true)
+          for id in $versions; do
+            gh api --method DELETE "orgs/tidev/packages/container/titaniumsdk.com-preview/versions/$id"
+            echo "Deleted image version $id (pr-$NUMBER)."
+          done
+
+  unlabel:
+    if: >-
+      github.event.action == 'synchronize' &&
+      contains(github.event.pull_request.labels.*.name, 'preview')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Take the approval off
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method DELETE "repos/$REPO/issues/$NUMBER/labels/preview"
+          echo "Removed the 'preview' label from #$NUMBER: it approved the previous commit."

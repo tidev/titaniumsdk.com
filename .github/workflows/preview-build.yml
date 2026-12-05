@@ -1,0 +1,94 @@
+name: Preview build
+
+# The first half of a pull request preview (TI-115, docs/hosting.md): build the
+# pull request's image and hand it to preview-deploy.yml as an artifact.
+#
+# This half runs the pull request's code, so it runs with nothing worth
+# stealing: `pull_request` gives a fork's run a read-only token and no secrets,
+# and the permissions below take the token down further. It pushes nothing and
+# talks to nothing. Deciding whether the image gets deployed, and deploying it,
+# happen in preview-deploy.yml, which never runs the pull request's code.
+#
+# Every pull request is built, because whether it gets a preview is decided
+# from who triggered the build, and that is checked in preview-deploy.yml where
+# it can be trusted. The `labeled` trigger is the approval: when a maintainer
+# adds the `preview` label to a contributor's pull request, this builds the
+# head commit again with the maintainer as the triggering actor.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: preview-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    # Labels other than `preview` change nothing about the code.
+    if: github.event.action != 'labeled' || github.event.label.name == 'preview'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history, for the guides' last-updated dates, as in
+          # container.yml.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Date
+        id: date
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      # No analytics build arguments: a preview's visits are not the site's.
+      # Reads main's layer cache and writes none, so a pull request can't put
+      # anything into the cache main's builds use.
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: preview:build
+          build-args: |
+            BUILD_DATE=${{ steps.date.outputs.today }}
+          cache-from: type=gha
+
+      # The same check container.yml gives a main image, under the preview's
+      # memory limit.
+      - name: Start the image
+        run: |
+          set -euo pipefail
+          docker run --detach --name site --memory 768m --publish 3000:3000 preview:build
+          for _ in $(seq 60); do
+            if curl --silent --fail --output /dev/null http://localhost:3000/; then
+              echo "Up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The server did not answer within a minute."
+          docker logs site
+          exit 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Smoke test
+        run: node scripts/smoke-test.ts http://localhost:3000
+
+      # preview-deploy.yml loads exactly the `preview:build` tag from this.
+      - name: Save the image
+        run: docker save preview:build | gzip -1 > image.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preview-image
+          path: image.tar.gz
+          retention-days: 1
+          compression-level: 0

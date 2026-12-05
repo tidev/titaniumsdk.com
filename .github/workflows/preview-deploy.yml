@@ -1,0 +1,216 @@
+name: Preview deploy
+
+# The second half of a pull request preview (TI-115, docs/hosting.md): decide
+# whether the image preview-build.yml built may run, and if so push it and have
+# Coolify run it at https://pr-<number>.preview.titaniumsdk.com.
+#
+# `workflow_run` runs this file as it is on main, with secrets, for pull
+# requests from forks too. That is safe only because it never checks out or
+# runs the pull request's code. Keep it that way:
+#
+#   - Everything it decides with comes from GitHub: the pull request is found
+#     through the API and must still have the head commit that was built, and
+#     who may have a preview is checked through the API. Nothing is read from
+#     the artifact except the image.
+#   - The artifact is only `docker load`ed and pushed. Nothing in it runs here.
+#     It runs on the server, in a container with no secrets, on a Docker
+#     network of its own, under a memory limit.
+#
+# Who gets a preview: whoever triggered the build must have write access to
+# this repository. A maintainer's own pushes trigger their builds, so their
+# pull requests get a preview every time. A contributor's push triggers a build
+# too, which is not deployed. A maintainer approves it by adding the `preview`
+# label, which builds the head commit again with the maintainer as the
+# triggering actor. The approval covers that commit only: a new push builds
+# under the contributor's name again, and preview-cleanup.yml takes the label
+# off so it can be added again.
+on:
+  workflow_run:
+    workflows: [Preview build]
+    types: [completed]
+
+concurrency:
+  group: preview-deploy-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read # the artifact
+  packages: write # the preview image
+  pull-requests: write # the comment with the address
+  issues: write # the same comment, through the issues API
+
+env:
+  COOLIFY: https://coolify.titaniumsdk.com/api/v1
+  # The "titaniumsdk.com previews" application. It has no environment
+  # variables, a 768 MB memory limit, and a Docker network of its own. An
+  # identifier, not a credential.
+  APP: i4m0p75ljmh3asiiqop2lcbp
+  IMAGE: ghcr.io/tidev/titaniumsdk.com-preview
+  # At most this many previews run at once. The droplet has 4 GB, shared with
+  # production and Coolify.
+  MAX_PREVIEWS: 2
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Who may have a preview
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+        run: |
+          set -euo pipefail
+
+          # `workflow_run.pull_requests` is empty for forks, so find the pull
+          # request by its head, and only if it still has the commit that was
+          # built. A build of a commit that has since been replaced is not
+          # deployed: the newer commit has a build of its own.
+          number=$(gh api --method GET "repos/$REPO/pulls" \
+            -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq "[.[] | select(.head.sha == \"$SHA\")][0].number // empty")
+          if [ -z "$number" ]; then
+            echo "No open pull request has $SHA as its head any more. Nothing to do."
+            exit 0
+          fi
+
+          # 404 for an account with no access at all, which is a "no" too.
+          permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" \
+            --jq .permission 2>/dev/null || echo none)
+          case "$permission" in
+            admin | maintain | write)
+              echo "@$ACTOR ($permission) triggered the build of #$number: deploying."
+              echo "number=$number" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "@$ACTOR ($permission) triggered the build of #$number, so it is not"
+              echo "deployed. A maintainer can add the 'preview' label to approve this commit."
+              ;;
+          esac
+
+      - uses: actions/download-artifact@v8
+        if: steps.gate.outputs.number
+        with:
+          name: preview-image
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - uses: docker/login-action@v4
+        if: steps.gate.outputs.number
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push the image
+        if: steps.gate.outputs.number
+        env:
+          NUMBER: ${{ steps.gate.outputs.number }}
+        run: |
+          set -euo pipefail
+          docker load --input image.tar.gz
+          # Only the tag preview-build.yml saved. Anything else in the tarball
+          # is ignored.
+          docker image inspect preview:build > /dev/null
+          docker tag preview:build "$IMAGE:pr-$NUMBER"
+          docker push "$IMAGE:pr-$NUMBER"
+
+      - name: Deploy
+        if: steps.gate.outputs.number
+        env:
+          NUMBER: ${{ steps.gate.outputs.number }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          # A Coolify API token limited to the previews application, with read,
+          # write, deploy and delete. Opening a preview needs write, and
+          # removing one needs delete.
+          TOKEN: ${{ secrets.COOLIFY_PREVIEW_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TOKEN:-}" ]; then
+            echo "COOLIFY_PREVIEW_TOKEN is unset. Add it under Settings, Secrets and"
+            echo "variables, Actions."
+            exit 1
+          fi
+
+          api() {
+            curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $TOKEN" \
+              --header 'Content-Type: application/json' "$@"
+          }
+
+          # Make room. The preview that has gone longest without a deploy
+          # stops, and comes back on its pull request's next push.
+          previews=$(api "$COOLIFY/applications/$APP/previews")
+          if ! jq --exit-status --argjson n "$NUMBER" 'any(.[]; .pull_request_id == $n)' <<< "$previews" > /dev/null; then
+            jq --raw-output --argjson max "$MAX_PREVIEWS" \
+              'sort_by(.updated_at) | .[0:(length - $max + 1)] | .[].pull_request_id' <<< "$previews" |
+              while read -r old; do
+                [ -n "$old" ] || continue
+                echo "Stopping the preview of #$old to make room."
+                api --request DELETE "$COOLIFY/applications/$APP/previews/$old" > /dev/null
+                gh pr comment "$old" --repo "$REPO" --body \
+                  "This pull request's preview was stopped to make room for #$NUMBER's: at most $MAX_PREVIEWS run at once. The next push here brings it back."
+              done
+          fi
+
+          deployment=$(jq --null-input \
+            --argjson n "$NUMBER" \
+            --arg tag "pr-$NUMBER" \
+            --arg url "https://github.com/$REPO/pull/$NUMBER" \
+            '{pull_request_id: $n, docker_tag: $tag, pull_request_html_url: $url, instant_deploy: true}' |
+            api --request POST "$COOLIFY/applications/$APP/previews" --data @- |
+            jq --raw-output .deployment_uuid)
+          echo "Coolify deployment $deployment queued."
+
+          for _ in $(seq 120); do
+            status=$(api "$COOLIFY/deployments/$deployment" | jq --raw-output .status)
+            case "$status" in
+              finished) break ;;
+              failed | cancelled*)
+                echo "The deployment ended as $status. Its log is in Coolify."
+                exit 1
+                ;;
+            esac
+            sleep 5
+          done
+          if [ "$status" != finished ]; then
+            echo "The deployment was still $status after ten minutes."
+            exit 1
+          fi
+
+          # One comment per pull request, edited on each deploy rather than
+          # added to.
+          url="https://pr-$NUMBER.preview.titaniumsdk.com"
+          body="<!-- coolify-preview -->
+          **Preview:** $url
+
+          Built from $SHA. It is removed when this pull request closes. Previews have no CLA credentials, so signing the CLA doesn't work in them."
+          existing=$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- coolify-preview -->")))][0].id // empty')
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" > /dev/null
+          else
+            gh pr comment "$NUMBER" --repo "$REPO" --body "$body"
+          fi
+          echo "Deployed to $url."
+
+      # A re-pushed tag leaves its previous version untagged.
+      - name: Delete untagged preview images
+        if: steps.gate.outputs.number
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: titaniumsdk.com-preview
+          package-type: container
+          delete-only-untagged-versions: true
+          min-versions-to-keep: 0
