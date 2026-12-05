@@ -225,3 +225,5 @@ The image is pushed with the workflow's own `GITHUB_TOKEN`. GHCR creates a packa
 from a public repository, so the first preview's push left `titaniumsdk.com-preview` private, and it
 had to be made public by hand (the package's settings, Change visibility). Coolify pulls it without
 credentials.
+
+<!-- Test of the Coolify preview deploy (TI-115). Not for merging. -->
