@@ -3,14 +3,17 @@ import { NextResponse } from 'next/server';
 import type { NextRequest, ProxyConfig } from 'next/server';
 
 /**
- * The sitemap's host guard and the docs' Markdown copies.
+ * The sitemap's host guard, the docs' Markdown copies, and the AI crawlers
+ * refused on the retired SDK reference lines.
  *
+ * - The four AI crawlers in `lib/crawlers` get a 403 on `main` and the lines
+ *   before 13.3 (TI-101, moved here from `vercel.json` in TI-112).
  * - No sitemap off the production host, and `/md/...`, where `next.config.ts`
  *   sends a `.md` address, is refused when it is asked for by name.
  * - A docs or modules page asked for with an `Accept` that prefers
  *   `text/markdown` is its Markdown copy (TI-97).
  *
- * Both are `proxyAnswer()` in `lib/markdown-copy`, where a test can hold them;
+ * All three are `proxyAnswer()` in `lib/markdown-copy`, where a test can hold them;
  * this only turns the answer into a response.
  *
  * The noindex header on non-production hosts is not here any more. It is a
@@ -22,7 +25,15 @@ export function proxy(request: NextRequest) {
     pathname: request.nextUrl.pathname,
     host: request.headers.get('host'),
     accept: request.headers.get('accept'),
+    userAgent: request.headers.get('user-agent'),
   });
+
+  if ('forbidden' in answer) {
+    return new NextResponse(answer.forbidden, {
+      status: 403,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
 
   if ('notFound' in answer) {
     return new NextResponse(answer.notFound, {
@@ -49,6 +60,10 @@ export function proxy(request: NextRequest) {
  *   payload, never for Markdown, so it has nothing to negotiate. The other
  *   requests the router makes, navigations, still pass through; their `Accept`
  *   is `text/x-component`, which `prefersMarkdown()` answers with HTML.
+ *
+ * The crawler refusal needs nothing more: every path it covers is under
+ * `/docs/`. A request carrying `next-router-prefetch` skips it, which only the
+ * site's own router sends.
  *
  * `robots.txt` is out of scope now that the noindex header is not set here: its
  * route reads the host itself. `/docs/...` includes the `.md` addresses, which

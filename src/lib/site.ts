@@ -3,14 +3,17 @@ export const SITE_URL = 'https://titaniumsdk.com';
 /** Hosts that serve the public, indexable site. */
 const INDEXABLE_HOSTS = new Set(['titaniumsdk.com', 'www.titaniumsdk.com']);
 
+/** A hostname as the anchored pattern Next matches a `host` condition against. */
+const hostPattern = (host: string) => host.replaceAll('.', String.raw`\.`);
+
 /**
  * Whether a request's Host header identifies the production site.
  *
  * Keyed on host rather than NODE_ENV or VERCEL_ENV because the production
- * deployment answers on more than the production domain:
+ * deployment can answer on more than the production domain. On Vercel,
  * `previewtitaniumsdkcom.vercel.app` is the same deployment, and both env vars
- * report "production" there. The hostname is the only thing that distinguishes
- * them.
+ * report "production" there; a staging host on Coolify runs the same image.
+ * The hostname is the only thing that distinguishes them.
  */
 export function isIndexableHost(host: string | null | undefined): boolean {
   if (!host) {
@@ -28,7 +31,8 @@ export function isIndexableHost(host: string | null | undefined): boolean {
  * build output. The proxy used to set it, which meant running the proxy on
  * every request to change almost none of them.
  *
- * Vercel's own default does not make this redundant. It sends `noindex` on a
+ * While the site is on Vercel, Vercel's own default does not make this
+ * redundant. It sends `noindex` on a
  * preview deployment's URLs, which sit behind Vercel Authentication anyway,
  * and not on the production deployment's other domains - and
  * `previewtitaniumsdkcom.vercel.app` is one of those, publicly reachable,
@@ -51,9 +55,65 @@ export function noindexHeaders() {
       source: '/:path*',
       missing: [...INDEXABLE_HOSTS].map((host) => ({
         type: 'host' as const,
-        value: host.replaceAll('.', String.raw`\.`),
+        value: hostPattern(host),
       })),
       headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+    },
+  ];
+}
+
+/**
+ * The old subdomains, folded into the main site, as `redirects()` rules for
+ * `next.config.ts` (TI-112).
+ *
+ * These were settings on the Vercel project until now, and would have
+ * vanished with any other host. They reproduce what production answered on
+ * 2026-12-05, checked with curl:
+ *
+ * - `www.titaniumsdk.com` goes to the same path and query on the apex.
+ * - `downloads.titaniumsdk.com` goes to `/downloads`, whatever the path, except
+ *   `/registry/...`, which is **served**. The Titanium CLI people already have
+ *   reads `registry/branches.json`, `registry/<branch>.json` and
+ *   `registry/{ga,rc,beta}.json` there and never follows a redirect, so a 3xx
+ *   there breaks `ti sdk` for everyone (`lib/registry-api/sdk.ts` has the
+ *   detail). Served by this same app, which answers those paths on any host.
+ * - `modules.titaniumsdk.com` goes to `/modules`, whatever the path.
+ *
+ * Old deep links land on the section index rather than their equivalent page,
+ * as they did on Vercel. Mapping them is a separate change. Unlike Vercel's
+ * downloads rule, the query string is kept, because Next passes it through on
+ * every redirect.
+ *
+ * Permanent, so 308s, as before. First in `redirects()`, so a `www` address
+ * reaches the apex before any rule of the apex's own applies, as it did when
+ * the platform answered first.
+ *
+ * `http` to `https` is not here: that is the platform's, Vercel's or Coolify's
+ * proxy, which terminates TLS.
+ *
+ * @returns The rules, to spread into `redirects()` ahead of the others.
+ */
+export function subdomainRedirects() {
+  const on = (host: string) => [{ type: 'host' as const, value: hostPattern(host) }];
+  return [
+    {
+      source: '/:path*',
+      has: on('www.titaniumsdk.com'),
+      destination: `${SITE_URL}/:path*`,
+      permanent: true,
+    },
+    {
+      // Everything but `/registry` and what is under it.
+      source: '/:path((?!registry(?:/|$)).*)',
+      has: on('downloads.titaniumsdk.com'),
+      destination: `${SITE_URL}/downloads`,
+      permanent: true,
+    },
+    {
+      source: '/:path*',
+      has: on('modules.titaniumsdk.com'),
+      destination: `${SITE_URL}/modules`,
+      permanent: true,
     },
   ];
 }

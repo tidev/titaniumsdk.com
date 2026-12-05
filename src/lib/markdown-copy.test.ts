@@ -131,6 +131,28 @@ describe('proxyAnswer', () => {
   const ask = (pathname: string, host: string | null, accept: string | null = null) =>
     proxyAnswer({ pathname, host, accept });
 
+  test('refuses an AI crawler on a retired SDK line, ahead of the Markdown copy', () => {
+    const bot = 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)';
+    for (const pathname of ['/docs/sdk/12.8/Titanium.UI.Window', '/docs/sdk/12.8.md']) {
+      assert.deepEqual(
+        proxyAnswer({ pathname, host: 'titaniumsdk.com', accept: 'text/markdown', userAgent: bot }),
+        { forbidden: 'Forbidden.\n' },
+        pathname
+      );
+    }
+    // The rule itself is tested in `crawlers.test.ts`; this only shows it is
+    // wired in, and stays out of the way of everyone else.
+    assert.deepEqual(
+      proxyAnswer({
+        pathname: '/docs/sdk/12.8/Titanium.UI.Window',
+        host: 'titaniumsdk.com',
+        accept: null,
+        userAgent: 'Mozilla/5.0',
+      }),
+      { pass: true }
+    );
+  });
+
   test("refuses the rewrite's destination when it is asked for by name", () => {
     for (const host of HOSTS) {
       assert.ok('notFound' in ask('/md/docs/setup/macos', host));
