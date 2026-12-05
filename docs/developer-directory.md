@@ -128,8 +128,8 @@ else in the system can produce that signal, because nothing else costs the
 listee anything.
 
 Expiry is applied at build time, and the site is statically generated, so a
-nightly rebuild is what makes it happen on the right day. See
-`.github/workflows/daily-rebuild.yml`.
+nightly rebuild is what makes it happen on the right day. See the daily schedule in
+`.github/workflows/container.yml`.
 
 ### `neverExpires`
 

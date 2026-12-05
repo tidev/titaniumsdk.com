@@ -95,7 +95,7 @@ export function initials(name: string): string {
  * `expiresAt` reads as "available until", so a listing dated today is still
  * true today. A static build cannot be more precise than this anyway: the page
  * is rendered once and served all day, so the finest granularity available is
- * whatever the rebuild interval is. See `.github/workflows/daily-rebuild.yml`.
+ * whatever the rebuild interval is. See `.github/workflows/container.yml`.
  */
 export function isExpired(profile: Profile, on: Date): boolean {
   if (profile.neverExpires) return false;

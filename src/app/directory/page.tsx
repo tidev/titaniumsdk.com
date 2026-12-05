@@ -19,7 +19,7 @@ import type { Metadata } from 'next';
  *
  * Listings expire, and a static build has no sense of time passing: a listing
  * that expires tomorrow keeps rendering until something rebuilds. So something
- * rebuilds, daily - see `.github/workflows/daily-rebuild.yml`. Expiry is then
+ * rebuilds, daily - see `.github/workflows/container.yml`. Expiry is then
  * filtered here, at build time, at day granularity, which is plenty for a three
  * month window and keeps every page static.
  *

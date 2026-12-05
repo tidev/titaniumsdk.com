@@ -8,8 +8,9 @@ roll back. It replaces Vercel (TI-109).
 
 Production moved to the droplet on 2026-12-05 (TI-114). The Coolify application answers on
 `titaniumsdk.com`, `www`, `downloads`, `download`, `modules` and `staging`. Nothing in DNS points at
-Vercel any more. The Vercel project stays up until resolvers that cached the old records have let
-them go, then it is shut down.
+Vercel any more, and neither does the repository: its Vercel configuration and workflow are gone,
+and the Vercel GitHub App was uninstalled the same day. The Vercel project keeps serving its last
+build until resolvers that cached the old records have let them go, then it is shut down.
 
 `download.titaniumsdk.com`, without the s, was added at the move. It answers like `downloads`: the
 registry paths are served, and everything else redirects to `/downloads`.
