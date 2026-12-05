@@ -1,27 +1,12 @@
-name: 'Daily Rebuild'
+name: 'Daily Rebuild (Vercel)'
 
-# The site is statically generated, which means it has no sense of time passing.
-# A developer directory listing that expires tomorrow keeps rendering until
-# something rebuilds, and nothing in this repository is going to change on the
-# day it expires. So this rebuilds, once a day.
+# Production's half of the daily rebuild, while production is still on Vercel.
+# container.yml says why the site is rebuilt every day, and does it for the
+# Coolify copy by building and deploying a fresh image on the same schedule.
 #
-# That gives day granularity on a three month window, which is plenty, and it
-# keeps every page static. The two alternatives were both worse:
-#
-#   - Filtering expiry in a dynamic route is exact to the second, and gives up
-#     static generation for the whole page to buy precision nobody asked for.
-#   - Filtering in the browser leaves expired listings in the HTML a crawler
-#     reads, so they stay indexed after they stop being shown. That is the one
-#     outcome a listee would actually mind.
-#
-# It does a second job at the same time. The directory's ordering is a rota
-# turned by the day number (see `fairOrder` in src/lib/directory/profile.ts), so
-# this deploy is also what moves everyone up a place. Without it the same person
-# would be at the top of the list forever.
-#
-# Deliberately not a CI step, for the same reason as refresh-community-modules:
-# what changes is the calendar, not the tree, so a staleness check would fail
-# pull requests that touched nothing. The schedule is the mechanism.
+# This whole workflow goes when production moves to Coolify (TI-114): the
+# deploy hook below stops meaning anything, and the prune job only exists
+# because Vercel keeps every deployment. Coolify keeps nothing to prune.
 #
 # This triggers a deploy rather than committing anything. There is nothing to
 # commit: the input is the date, and `next build` reads that from the clock.

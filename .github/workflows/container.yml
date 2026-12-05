@@ -6,11 +6,46 @@ name: Container image
 # 4 GB droplet that is also serving the site. Every commit on main gets an
 # image tagged with its SHA, which is what a rollback goes back to.
 #
+# After the push, Coolify is told to deploy it (TI-113). docs/hosting.md has
+# the Coolify side, and how to roll back.
+#
 # A pull request that touches the image's inputs builds and checks it without
 # pushing, so a broken Dockerfile shows up before it reaches main.
+#
+# It also runs once a day, on main as it stands. The site is statically
+# generated, which means it has no sense of time passing. A developer directory
+# listing that expires tomorrow keeps rendering until something rebuilds, and
+# nothing in this repository is going to change on the day it expires. So this
+# rebuilds, once a day.
+#
+# That gives day granularity on a three month window, which is plenty, and it
+# keeps every page static. The two alternatives were both worse:
+#
+#   - Filtering expiry in a dynamic route is exact to the second, and gives up
+#     static generation for the whole page to buy precision nobody asked for.
+#   - Filtering in the browser leaves expired listings in the HTML a crawler
+#     reads, so they stay indexed after they stop being shown. That is the one
+#     outcome a listee would actually mind.
+#
+# It does a second job at the same time. The directory's ordering is a rota
+# turned by the day number (see `fairOrder` in src/lib/directory/profile.ts), so
+# this rebuild is also what moves everyone up a place. Without it the same
+# person would be at the top of the list forever.
+#
+# Deliberately not a CI check, for the same reason as refresh-community-modules:
+# what changes is the calendar, not the tree, so a staleness check would fail
+# pull requests that touched nothing. The schedule is the mechanism. The image
+# it builds is the same commit's image rebuilt, re-pushed under the same tag,
+# which is why the build passes the date in (see BUILD_DATE in the Dockerfile).
 on:
   push:
     branches: [main]
+  schedule:
+    # Daily, shortly after midnight UTC, off the hour and off :00 - GitHub drops
+    # scheduled runs that pile onto one minute. Soon after midnight so that a
+    # listing expiring today is gone within the first hours of the day rather
+    # than most of the way through it.
+    - cron: '17 0 * * *'
   pull_request:
     paths:
       - Dockerfile
@@ -55,6 +90,10 @@ jobs:
       # the builder, so that the image pushed below is the image the smoke test
       # ran. Loading also means a single-platform image with no attestation
       # manifests beside it, which is what makes the untagged prune below safe.
+      - name: Date
+        id: date
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Build
         uses: docker/build-push-action@v7
         with:
@@ -70,6 +109,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN }}
             NEXT_PUBLIC_POSTHOG_HOST=${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
+            BUILD_DATE=${{ steps.date.outputs.today }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -120,6 +160,59 @@ jobs:
           set -euo pipefail
           docker push "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:latest"
+
+      # Coolify runs `latest`, so this deploys the image just pushed. Unless
+      # someone has pinned a commit's tag to roll back (docs/hosting.md): then
+      # it redeploys the pinned image, and main stays off the site until the
+      # pin is taken out. The job waits for the deployment, so a failed one
+      # shows here as a red run rather than only in Coolify.
+      - name: Deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          COOLIFY: https://coolify.titaniumsdk.com/api/v1
+          # The site's application in Coolify. An identifier, not a credential.
+          APP: drkyddrehs3itiod7rv6ec6q
+          # A Coolify API token with only the read and deploy permissions,
+          # made under Keys & Tokens, API Tokens. Under Settings, Secrets and
+          # variables, Actions, as COOLIFY_DEPLOY_TOKEN.
+          TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TOKEN:-}" ]; then
+            echo "COOLIFY_DEPLOY_TOKEN is unset, so the image was pushed but nothing"
+            echo "deployed it. Add the secret under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+
+          api() {
+            curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $TOKEN" "$@"
+          }
+
+          deployment=$(api --request POST "$COOLIFY/deploy?uuid=$APP" \
+            | jq --raw-output '.deployments[0].deployment_uuid')
+          echo "Coolify deployment $deployment queued."
+
+          # A deployment pulls the image, starts it, waits for its health check,
+          # then moves traffic over: about a minute. Ten is a stuck queue.
+          for _ in $(seq 120); do
+            status=$(api "$COOLIFY/deployments/$deployment" | jq --raw-output .status)
+            case "$status" in
+              finished)
+                echo "Deployed."
+                exit 0
+                ;;
+              failed | cancelled*)
+                echo "The deployment ended as $status. Its log is in Coolify, under the"
+                echo "application's Deployments."
+                exit 1
+                ;;
+            esac
+            sleep 5
+          done
+          echo "The deployment was still $status after ten minutes."
+          exit 1
 
       # Tidiness, not cost: public packages are stored for free. Untagged
       # versions are what a re-pushed tag leaves behind. The newest 30 versions
