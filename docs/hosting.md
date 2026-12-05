@@ -221,7 +221,7 @@ preview back.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `COOLIFY_PREVIEW_TOKEN` | A Coolify API token limited to the previews application, with **read, write, deploy and delete**. Opening a preview needs write. Removing one needs delete, although Coolify's API docs say write and deploy |
 
-The image is pushed with the workflow's own `GITHUB_TOKEN`. GHCR creates a package private, even
-from a public repository, so the first preview's push left `titaniumsdk.com-preview` private, and it
-had to be made public by hand (the package's settings, Change visibility). Coolify pulls it without
-credentials.
+The image is pushed with the workflow's own `GITHUB_TOKEN`. The first push (#126, 2026-12-05) created
+the `titaniumsdk.com-preview` package already public, linked to this repository, so Coolify pulls it
+without credentials. If it is ever recreated private, a preview deploy fails at the pull. Make the
+package public in its settings.
