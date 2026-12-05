@@ -14,9 +14,16 @@ name: Preview build
 # it can be trusted. The `labeled` trigger is the approval: when a maintainer
 # adds the `preview` label to a contributor's pull request, this builds the
 # head commit again with the maintainer as the triggering actor.
+#
+# It also runs, building nothing, when a pull request closes. That run is only
+# a signal: preview-cleanup.yml follows it and removes the preview. The cleanup
+# can't listen for the close itself, because the only event that gives a fork's
+# pull request the secrets to do it is `pull_request_target`, which GitHub now
+# blocks in public repositories by default. Following a `pull_request` run with
+# `workflow_run` is the same split preview-deploy.yml already uses.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, closed]
 
 concurrency:
   group: preview-build-${{ github.event.pull_request.number }}
@@ -28,7 +35,9 @@ permissions:
 jobs:
   image:
     # Labels other than `preview` change nothing about the code.
-    if: github.event.action != 'labeled' || github.event.label.name == 'preview'
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview')
     runs-on: ubuntu-latest
 
     steps:
@@ -92,3 +101,11 @@ jobs:
           path: image.tar.gz
           retention-days: 1
           compression-level: 0
+
+  # A run whose jobs are all skipped may not count as finishing, so the close
+  # gets a job of its own that does nothing.
+  closed:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Closed. preview-cleanup.yml removes the preview, if there is one."

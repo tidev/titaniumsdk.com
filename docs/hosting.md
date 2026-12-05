@@ -176,7 +176,12 @@ A pull request can get a preview at `https://pr-<number>.preview.titaniumsdk.com
    deploy it as a preview, and comments the address on the pull request.
 
 3. **Cleanup.** `preview-cleanup.yml` removes the preview and its image when the pull request
-   closes. It also takes the `preview` label off when a new push arrives.
+   closes, and sweeps once a day for any it missed. The deploy workflow takes the `preview` label off
+   when a build of a new push wasn't triggered by a maintainer.
+
+Nothing here uses `pull_request_target`. GitHub now blocks it in public repositories by default, and
+it isn't needed: `preview-build.yml` also runs, building nothing, when a pull request closes, and the
+cleanup follows that run with `workflow_run`, the same way the deploy does.
 
 A maintainer adding the label is what makes a contributor's preview possible: the label rebuilds the
 commit with the maintainer as the person who triggered the build.

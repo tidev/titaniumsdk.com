@@ -22,8 +22,8 @@ name: Preview deploy
 # too, which is not deployed. A maintainer approves it by adding the `preview`
 # label, which builds the head commit again with the maintainer as the
 # triggering actor. The approval covers that commit only: a new push builds
-# under the contributor's name again, and preview-cleanup.yml takes the label
-# off so it can be added again.
+# under the contributor's name again, and this takes the label off so it can be
+# added again.
 on:
   workflow_run:
     workflows: [Preview build]
@@ -36,8 +36,8 @@ concurrency:
 permissions:
   actions: read # the artifact
   packages: write # the preview image
-  pull-requests: write # the comment with the address
-  issues: write # the same comment, through the issues API
+  pull-requests: write # the comment with the address, and the label
+  issues: write # the same, through the issues API
 
 env:
   COOLIFY: https://coolify.titaniumsdk.com/api/v1
@@ -52,9 +52,7 @@ env:
 
 jobs:
   deploy:
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
 
     steps:
@@ -67,6 +65,7 @@ jobs:
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
 
@@ -74,25 +73,36 @@ jobs:
           # request by its head, and only if it still has the commit that was
           # built. A build of a commit that has since been replaced is not
           # deployed: the newer commit has a build of its own.
-          number=$(gh api --method GET "repos/$REPO/pulls" \
+          pr=$(gh api --method GET "repos/$REPO/pulls" \
             -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
-            --jq "[.[] | select(.head.sha == \"$SHA\")][0].number // empty")
-          if [ -z "$number" ]; then
+            --jq "[.[] | select(.head.sha == \"$SHA\")][0] // empty")
+          if [ -z "$pr" ]; then
             echo "No open pull request has $SHA as its head any more. Nothing to do."
             exit 0
           fi
+          number=$(jq --raw-output .number <<< "$pr")
 
           # 404 for an account with no access at all, which is a "no" too.
           permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" \
             --jq .permission 2>/dev/null || echo none)
           case "$permission" in
             admin | maintain | write)
+              if [ "$CONCLUSION" != success ]; then
+                echo "The build of #$number ended as $CONCLUSION. Nothing to deploy."
+                exit 0
+              fi
               echo "@$ACTOR ($permission) triggered the build of #$number: deploying."
               echo "number=$number" >> "$GITHUB_OUTPUT"
               ;;
             *)
               echo "@$ACTOR ($permission) triggered the build of #$number, so it is not"
               echo "deployed. A maintainer can add the 'preview' label to approve this commit."
+              # A label left over from an earlier commit's approval comes off,
+              # so a maintainer can add it again for this one.
+              if jq --exit-status 'any(.labels[]; .name == "preview")' <<< "$pr" > /dev/null; then
+                gh api --method DELETE "repos/$REPO/issues/$number/labels/preview" > /dev/null
+                echo "Removed the 'preview' label: it approved an earlier commit."
+              fi
               ;;
           esac
 
