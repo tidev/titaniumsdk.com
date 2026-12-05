@@ -99,17 +99,19 @@ describe('subdomainRedirects', () => {
   // The shipped CLI reads these and never follows a redirect. A 3xx on any of
   // them breaks `ti sdk` for every Titanium developer.
   test('serves the registry files on downloads, never redirects them', async () => {
-    for (const path of [
-      '/registry/branches.json',
-      '/registry/main.json',
-      '/registry/12_6_X.json',
-      '/registry/ga.json',
-      '/registry/rc.json',
-      '/registry/beta.json',
-      '/registry/branches.json?v=1',
-      '/registry',
-    ]) {
-      assert.equal(await redirectOf(`https://downloads.titaniumsdk.com${path}`), null, path);
+    for (const host of ['downloads.titaniumsdk.com', 'download.titaniumsdk.com']) {
+      for (const path of [
+        '/registry/branches.json',
+        '/registry/main.json',
+        '/registry/12_6_X.json',
+        '/registry/ga.json',
+        '/registry/rc.json',
+        '/registry/beta.json',
+        '/registry/branches.json?v=1',
+        '/registry',
+      ]) {
+        assert.equal(await redirectOf(`https://${host}${path}`), null, `${host}${path}`);
+      }
     }
     // Next's own trailing-slash rule, which stays on the host it was asked on.
     assert.equal(
@@ -119,17 +121,19 @@ describe('subdomainRedirects', () => {
   });
 
   test('sends everything else on downloads to /downloads', async () => {
-    for (const path of ['/', '/releases', '/releases/12.0.0.GA', '/registryx', '/docs/registry']) {
+    for (const host of ['downloads.titaniumsdk.com', 'download.titaniumsdk.com']) {
+      for (const path of ['/', '/releases', '/releases/12.0.0.GA', '/registryx', '/docs/registry']) {
+        assert.equal(
+          await redirectOf(`https://${host}${path}`),
+          'https://titaniumsdk.com/downloads',
+          `${host}${path}`
+        );
+      }
       assert.equal(
-        await redirectOf(`https://downloads.titaniumsdk.com${path}`),
-        'https://titaniumsdk.com/downloads',
-        path
+        await redirectOf(`https://${host}/?x=1`),
+        'https://titaniumsdk.com/downloads?x=1'
       );
     }
-    assert.equal(
-      await redirectOf('https://downloads.titaniumsdk.com/?x=1'),
-      'https://titaniumsdk.com/downloads?x=1'
-    );
   });
 
   test('sends everything on modules to /modules, the registry paths included', async () => {
@@ -154,6 +158,7 @@ describe('subdomainRedirects', () => {
       'http://localhost:3002/modules',
       'https://staging.titaniumsdk.com/',
       'https://downloads.titaniumsdk.com.example.net/',
+      'https://xdownload.titaniumsdk.com/',
       'https://wwwxtitaniumsdk.com/',
     ]) {
       assert.equal(await redirectOf(url), null, url);
