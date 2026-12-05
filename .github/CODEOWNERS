@@ -1,10 +1,7 @@
 # Sole active maintainer.
 #
-# Owners are named by GitHub login, not by email. scripts/preview-gate.ts reads
-# this file to decide whose commits get a Vercel preview, and it can only
-# compare a login: resolving an email or a team needs the GitHub API, which the
-# build cannot call reliably. An email or `@org/team` entry still requests
-# reviews here, but it does not grant previews.
+# This file decides who reviews, not who gets a preview: previews go to anyone
+# with write access to the repository (preview-deploy.yml).
 * @cb1kenobi
 
 # Developer directory listings (TI-58). The wildcard above already covers this

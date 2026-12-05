@@ -10,9 +10,9 @@ import { join } from 'node:path';
  *   node scripts/prune-deployments.ts --yes           # actually delete
  *   node scripts/prune-deployments.ts --keep 10 --older-than 60 --yes
  *
- * ## Why this exists alongside `cleanup-previews.yml`
+ * ## Why this existed alongside `cleanup-previews.yml`
  *
- * That workflow fires on `pull_request_target: [closed]` and passes
+ * (That workflow was deleted with Vercel's previews, in TI-115.) It fired on `pull_request_target: [closed]` and passes
  * `--environment preview`, so it only ever removes the previews belonging to
  * one pull request as it closes. It deliberately never touches production
  * deployments - its own header comment says why - and nothing else does either.
@@ -62,7 +62,7 @@ import { join } from 'node:path';
  */
 
 /**
- * Identifiers, not credentials - the same pair `cleanup-previews.yml` sets, and
+ * Identifiers, not credentials - the same pair `daily-rebuild.yml` sets, and
  * they change only if the project is recreated or moved. Not read from
  * `.vercel/repo.json`, which is gitignored and so absent in CI.
  */

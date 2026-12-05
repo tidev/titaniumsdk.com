@@ -11,12 +11,13 @@ cutover (TI-114). Until then both hosts build `main`, and that's intended.
 
 ## The pieces
 
-| What                | Where                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Server              | Digital Ocean droplet `143.198.133.45`: 2 vCPUs, 4 GB RAM, 80 GB disk, Ubuntu 26.04 LTS                     |
-| Coolify dashboard   | https://coolify.titaniumsdk.com                                                                             |
-| Image               | `ghcr.io/tidev/titaniumsdk.com`, public, built by `.github/workflows/container.yml`                         |
-| Coolify application | Project **TiDev**, environment **production**, application **titaniumsdk.com** (`drkyddrehs3itiod7rv6ec6q`) |
+| What                | Where                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Server              | Digital Ocean droplet `143.198.133.45`: 2 vCPUs, 4 GB RAM, 80 GB disk, Ubuntu 26.04 LTS                      |
+| Coolify dashboard   | https://coolify.titaniumsdk.com                                                                              |
+| Image               | `ghcr.io/tidev/titaniumsdk.com`, public, built by `.github/workflows/container.yml`                          |
+| Coolify application | Project **TiDev**, environment **production**, application **titaniumsdk.com** (`drkyddrehs3itiod7rv6ec6q`)  |
+| Previews            | Application **titaniumsdk.com previews** (`i4m0p75ljmh3asiiqop2lcbp`) in environment **previews**, see below |
 
 **Nothing is built on the server.** A full build peaks at 2.6 GB of memory, and the droplet has 4 GB
 while it serves the site. Coolify only pulls and runs images. Don't connect the application to the
@@ -148,3 +149,74 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 - Rolled back from `4636265` to the image for `8dca985`. The crawler block that `4636265` added
   disappeared, so the older image was serving.
 - Rolled forward to `latest` again. Each deploy took under a minute.
+
+## Pull request previews
+
+A pull request can get a preview at `https://pr-<number>.preview.titaniumsdk.com` (TI-115).
+
+**Who gets one:**
+
+- **Maintainers:** anyone with write access to this repository gets a preview on every push.
+- **Anyone else:** gets one only after a maintainer adds the `preview` label.
+  - The label approves the commit it was added on.
+  - A new push takes it off, and a maintainer adds it again after looking at the change.
+
+### How it runs
+
+1. **Build.** `preview-build.yml` builds the pull request's image, smoke-tests it, and saves it as a
+   workflow artifact.
+   - It runs on every push and when the `preview` label is added.
+   - It runs the pull request's code, so it has no secrets and pushes nothing.
+2. **Deploy.** `preview-deploy.yml` starts when a build finishes. It runs main's copy of the
+   workflow, with secrets, and never runs the pull request's code. It deploys only if:
+   - the person who triggered the build has write access, and
+   - the pull request's head is still the commit that was built.
+
+   It then pushes the image to `ghcr.io/tidev/titaniumsdk.com-preview:pr-<number>`, asks Coolify to
+   deploy it as a preview, and comments the address on the pull request.
+
+3. **Cleanup.** `preview-cleanup.yml` removes the preview and its image when the pull request
+   closes. It also takes the `preview` label off when a new push arrives.
+
+A maintainer adding the label is what makes a contributor's preview possible: the label rebuilds the
+commit with the maintainer as the person who triggered the build.
+
+### Coolify
+
+**Where previews run.** Previews are previews of a separate application, **titaniumsdk.com
+previews** (`i4m0p75ljmh3asiiqop2lcbp`), in TiDev's **previews** environment. That application is
+never deployed itself.
+
+**Why it's a separate application** and not the production one:
+
+- **Secrets.** Coolify gives a preview the production application's environment variables. It copies
+  each one as a preview variable, and if the preview copy is deleted it falls back to the production
+  value. This application has no variables at all, so previews have no secrets. The CLA pages answer
+  503 in a preview.
+- **Network.** It runs on its own Docker network, `previews`. From a preview, Coolify's containers,
+  its database and the production container can't be resolved or reached.
+- **Memory.** Coolify gives a preview its application's memory limit. This application's is 768 MB,
+  the limit the image is smoke-tested under, against production's 1 GB.
+
+**Hostnames.**
+
+- Each preview's hostname comes from the application's preview URL template,
+  `pr-{{pr_id}}.{{domain}}`, with the domain `preview.titaniumsdk.com`.
+- A wildcard DNS record, `*.preview.titaniumsdk.com`, points at the droplet, and each preview gets its
+  own Let's Encrypt certificate.
+- Previews send `noindex` like every host that isn't production.
+
+**At most two at once.** When a third pull request needs one, the preview that has gone longest
+without a deploy is stopped. Its pull request gets a comment saying so, and its next push brings the
+preview back.
+
+### Credentials
+
+| Secret                  | What it is                                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `COOLIFY_PREVIEW_TOKEN` | A Coolify API token limited to the previews application, with **read, write, deploy and delete**. Opening a preview needs write. Removing one needs delete, although Coolify's API docs say write and deploy |
+
+The image is pushed with the workflow's own `GITHUB_TOKEN`. GHCR creates a package private, even
+from a public repository, so the first preview's push left `titaniumsdk.com-preview` private, and it
+had to be made public by hand (the package's settings, Change visibility). Coolify pulls it without
+credentials.

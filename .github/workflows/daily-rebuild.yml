@@ -92,7 +92,6 @@ jobs:
 
       - name: Prune old production deployments
         env:
-          # The same secret and identifiers `cleanup-previews.yml` uses.
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: team_av3JbwDsQiwntXs2XWbz7JhJ
           VERCEL_PROJECT_ID: prj_Emee30vHKLvUjwbyZu4gVAuVaQsC
