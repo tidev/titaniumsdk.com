@@ -46,6 +46,13 @@ COPY . .
 ARG NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=""
 ARG NEXT_PUBLIC_POSTHOG_HOST=""
 
+# The day the build ran. Nothing reads it: it is here to change the cache key
+# of the build below. The daily rebuild builds a commit that has already been
+# built, so without it every layer would come from the cache and the "new"
+# image would be yesterday's, still showing expired directory listings
+# (container.yml says why the site is rebuilt daily).
+ARG BUILD_DATE=""
+
 # The same `pnpm build` as everywhere else: the seven generate-and-check steps,
 # then `next build`. next.config.ts sets `output: 'standalone'`.
 RUN pnpm build
