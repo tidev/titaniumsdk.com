@@ -1,4 +1,4 @@
-import { latestSdkDocVersion, MAIN, sdkDocVersions, sdkVersions } from './docs/registry.ts';
+import { latestSdkDocVersion, sdkDocVersions } from './docs/registry.ts';
 import { versionsWithNotes } from './docs/release-notes.ts';
 import { indexedVersions, isIndexedVersion } from './docs/versions.ts';
 import {
@@ -9,8 +9,6 @@ import {
   robotsRules,
 } from './seo.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 /**
@@ -148,123 +146,6 @@ describe('robotsRules', () => {
   test('never blocks a release note', () => {
     for (const version of versionsWithNotes()) {
       assert.equal(blocked(`/docs/sdk/${version}/release-notes`), false, version);
-    }
-  });
-});
-
-/**
- * The firewall route in `vercel.json` (TI-101).
- *
- * JSON has no comments, so the reasoning lives here. robots.txt asks every
- * crawler to keep off the retired reference versions; this denies the four AI
- * crawlers that were rebuilding them most, for the case where one does not ask
- * first. Narrower than robots.txt on purpose, in two ways:
- *
- * - Lines by a fixed range (`main`, everything before 13.3) rather than the
- *   live cutoff, because the file is static. The cutoff only moves forward, so
- *   a range that is past it today is past it for good.
- * - Lines only. A release address (`/docs/sdk/12.5.1/...`) is a redirect onto
- *   its line now, which costs nothing to serve, and the release notes and
- *   compatibility pages under it are left to robots.txt.
- * - By user agent, and never a search engine's. Googlebot obeys robots.txt,
- *   and denying it anything is a ranking decision this file should not make.
- */
-describe('vercel.json firewall route', () => {
-  type Route = {
-    src: string;
-    has?: { type: string; key: string; value: { re: string } }[];
-    mitigate?: { action: string };
-  };
-  const config = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8')) as {
-    routes?: Route[];
-  };
-  const route = config.routes?.find((r) => r.mitigate);
-  assert.ok(route, 'vercel.json has no mitigate route');
-  const path = new RegExp(route.src, 'i');
-  const agents = new RegExp(route.has!.find((h) => h.key === 'user-agent')!.value.re);
-  const denied = (p: string) => path.test(p);
-
-  test('denies rather than challenges', () => {
-    // A crawler cannot solve a challenge, so the two differ only in what the
-    // logs call it.
-    assert.equal(route.mitigate!.action, 'deny');
-  });
-
-  test('covers the old lines and their Markdown copies', () => {
-    for (const p of [
-      '/docs/sdk/12.5',
-      '/docs/sdk/12.5/',
-      '/docs/sdk/12.5.md',
-      '/docs/sdk/12.8/Titanium.UI.Window',
-      '/docs/sdk/13.2/Titanium.UI.Window.md',
-      '/docs/sdk/main/Titanium.UI.Button',
-    ]) {
-      assert.equal(denied(p), true, p);
-    }
-  });
-
-  test('leaves release addresses alone', () => {
-    // Redirects and per-release pages; none of them is an ISR render.
-    for (const p of [
-      '/docs/sdk/12.5.0',
-      '/docs/sdk/12.5.0.md',
-      '/docs/sdk/12.8.0/Titanium.UI.Window',
-      '/docs/sdk/13.2.0/compatibility',
-      '/docs/sdk/12.6.4/release-notes',
-    ]) {
-      assert.equal(denied(p), false, p);
-    }
-  });
-
-  test('never reaches an indexed version, a release note, or the latest copy', () => {
-    for (const version of [latestSdkDocVersion()!, ...indexedVersions()]) {
-      assert.equal(denied(`/docs/sdk/${version}/Titanium.UI.Window`), false, version);
-      assert.equal(denied(`/docs/sdk/${version}`), false, version);
-    }
-    for (const version of versionsWithNotes()) {
-      assert.equal(denied(`/docs/sdk/${version}/release-notes`), false, version);
-    }
-    for (const p of [
-      '/docs/sdk',
-      '/docs/sdk/Titanium.UI.Window',
-      '/docs/sdk/latest/Titanium.UI.Window',
-    ]) {
-      assert.equal(denied(p), false, p);
-    }
-  });
-
-  test('only reaches versions robots.txt already blocks', () => {
-    // The firewall enforces robots.txt for crawlers that ignore it; it must
-    // never deny a page that robots.txt invites them to fetch.
-    const rules = robotsRules();
-    for (const version of [...sdkDocVersions(), ...sdkVersions()]) {
-      for (const p of [
-        `/docs/sdk/${version}`,
-        `/docs/sdk/${version}/Titanium.UI.Window`,
-        `/docs/sdk/${version}/compatibility`,
-        `/docs/sdk/${version}/release-notes`,
-      ]) {
-        if (denied(p)) assert.equal(blockedByRobots(p, rules), true, p);
-      }
-    }
-    assert.equal(sdkVersions().includes(MAIN), denied(`/docs/sdk/${MAIN}/Titanium.UI.Button`));
-  });
-
-  test('names the AI crawlers and no search engine', () => {
-    for (const ua of [
-      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot) Chrome/119.0.6045.214 Safari/537.36',
-      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
-      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
-      'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)',
-    ]) {
-      assert.equal(agents.test(ua), true, ua);
-    }
-    for (const ua of [
-      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-      'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
-    ]) {
-      assert.equal(agents.test(ua), false, ua);
     }
   });
 });

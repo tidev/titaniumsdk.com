@@ -3,7 +3,7 @@ import legacyApi from './src/lib/docs/legacy-api-redirects.json';
 import legacyGuide from './src/lib/docs/legacy-guide-redirects.json';
 import { MAIN, latestSdkVersion, sdkDocVersions } from './src/lib/docs/registry.ts';
 import { versionsWithNotes } from './src/lib/docs/release-notes.ts';
-import { noindexHeaders } from './src/lib/site.ts';
+import { noindexHeaders, subdomainRedirects } from './src/lib/site.ts';
 import type { NextConfig } from 'next';
 
 /**
@@ -342,6 +342,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => ({ beforeFiles: [...hideInternalReadme, ...markdownSuffix] }),
   redirects: async () => {
     const rules = [
+      // First: a www address reaches the apex before any rule of the apex's own.
+      ...subdomainRedirects(),
       ...latestRedirects(),
       ...sdkLineRedirects(),
       ...docsVersionRedirects(),

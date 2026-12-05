@@ -54,6 +54,17 @@ describe('the proxy matcher', () => {
     }
   });
 
+  test('runs on the retired SDK lines the AI crawlers are refused on', () => {
+    for (const url of [
+      '/docs/sdk/main/Titanium.UI.Button',
+      '/docs/sdk/12.8',
+      '/docs/sdk/12.8.md',
+      '/docs/sdk/13.2/Titanium.UI.Window.md',
+    ]) {
+      assert.equal(runs(url, { 'user-agent': 'Amazonbot/0.1' }), true, url);
+    }
+  });
+
   test('runs on the paths it refuses, whatever the headers say', () => {
     for (const url of ['/md', '/md/docs/setup/macos', '/sitemap.xml']) {
       assert.equal(runs(url), true, url);

@@ -18,6 +18,7 @@
  * this site's.
  */
 
+import { refusesCrawler } from './crawlers.ts';
 import { SITE_URL, isIndexableHost } from './site.ts';
 
 /** `v13`, the prefix of an archived guide major. Same spelling as `doc-versions.ts`. */
@@ -176,14 +177,18 @@ export type ProxyAnswer =
   | { readonly pass: true }
   /** Answer 404 with this text. */
   | { readonly notFound: string }
+  /** Answer 403 with this text. */
+  | { readonly forbidden: string }
   /** Serve this path instead: a page's Markdown copy, for a client that asked for one. */
   | { readonly rewrite: string };
 
 /**
  * What the proxy does with a request, as a function a test can call.
  *
- * Three rules, in order:
+ * Four rules, in order:
  *
+ * - One of the AI crawlers in `crawlers.ts`, on a retired SDK reference line,
+ *   is refused with a 403.
  * - `/md/...` is the `.md` rewrite's destination, and is never an address: a
  *   request that names it is refused, so each document keeps one. The proxy
  *   runs before `next.config.ts`'s rewrites, so it only ever sees the path that
@@ -218,17 +223,24 @@ export type ProxyAnswer =
  * @param request.pathname - The path, as asked for.
  * @param request.host - The `Host` header.
  * @param request.accept - The `Accept` header.
+ * @param request.userAgent - The `User-Agent` header.
  * @returns What to do.
  */
 export function proxyAnswer({
   pathname,
   host,
   accept,
+  userAgent,
 }: {
   pathname: string;
   host: string | null;
   accept: string | null;
+  userAgent?: string | null;
 }): ProxyAnswer {
+  if (refusesCrawler(pathname, userAgent)) {
+    return { forbidden: 'Forbidden.\n' };
+  }
+
   if (pathname === '/md' || pathname.startsWith('/md/')) {
     return { notFound: 'Not found.\n' };
   }
