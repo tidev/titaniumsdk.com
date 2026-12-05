@@ -77,6 +77,9 @@ export function noindexHeaders() {
  *   `registry/{ga,rc,beta}.json` there and never follows a redirect, so a 3xx
  *   there breaks `ti sdk` for everyone (`lib/registry-api/sdk.ts` has the
  *   detail). Served by this same app, which answers those paths on any host.
+ * - `download.titaniumsdk.com`, without the s, gets the same rule. It was never
+ *   on Vercel: it was added at the move to Coolify (TI-114), and without a
+ *   rule it would serve the whole site under a second name.
  * - `modules.titaniumsdk.com` goes to `/modules`, whatever the path.
  *
  * Old deep links land on the section index rather than their equivalent page,
@@ -102,13 +105,13 @@ export function subdomainRedirects() {
       destination: `${SITE_URL}/:path*`,
       permanent: true,
     },
-    {
+    ...['downloads.titaniumsdk.com', 'download.titaniumsdk.com'].map((host) => ({
       // Everything but `/registry` and what is under it.
       source: '/:path((?!registry(?:/|$)).*)',
-      has: on('downloads.titaniumsdk.com'),
+      has: on(host),
       destination: `${SITE_URL}/downloads`,
       permanent: true,
-    },
+    })),
     {
       source: '/:path*',
       has: on('modules.titaniumsdk.com'),

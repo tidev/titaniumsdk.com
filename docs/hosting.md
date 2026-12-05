@@ -6,8 +6,13 @@ roll back. It replaces Vercel (TI-109).
 
 ## Status (December 2026)
 
-The Coolify copy serves **https://staging.titaniumsdk.com**. Production is still on Vercel until the
-cutover (TI-114). Until then both hosts build `main`, and that's intended.
+Production moved to the droplet on 2026-12-05 (TI-114). The Coolify application answers on
+`titaniumsdk.com`, `www`, `downloads`, `download`, `modules` and `staging`. Nothing in DNS points at
+Vercel any more. The Vercel project stays up until resolvers that cached the old records have let
+them go, then it is shut down.
+
+`download.titaniumsdk.com`, without the s, was added at the move. It answers like `downloads`: the
+registry paths are served, and everything else redirects to `/downloads`.
 
 ## The pieces
 
@@ -285,6 +290,51 @@ DNS is on Digital Ocean.
 3. Run the parity check the other way round, with Vercel pinned.
 4. Delete `.github/workflows/daily-rebuild.yml` and Vercel's deploy-hook and token secrets.
    `container.yml` already does the daily rebuild.
+
+### What happened at the switch (2026-12-05)
+
+The records were switched at about 21:15 UTC, some 10 hours before the old 12-hour
+TTL had run out. Visitors were fine: a resolver that still had a Vercel record sent them to Vercel, which served
+the same site. Certificates were not:
+
+- Let's Encrypt checks a domain through its own resolvers, and those still had the old records.
+  They let the apex go within minutes, but kept the `www` and `downloads` CNAMEs. Its checks for
+  those two went to Vercel and failed, and `downloads` passed the limit of five failures an hour.
+  Coolify's "DNS matches" check said everything was fine throughout, because it asks a different
+  resolver.
+- Until those two had certificates, anyone sent to the droplet got the proxy's default certificate,
+  and `ti sdk` failed for them.
+
+**The fix was a DNS check.** Certbot ran once on the droplet with a manual DNS challenge, and the two
+`_acme-challenge` TXT records went into Digital Ocean's DNS by hand. Let's Encrypt reads those from
+the nameservers, so its cached A records didn't matter. The result, for `www` and `downloads`:
+
+- the certificate and key, in `/data/coolify/proxy/certs/downloads-www.crt` and `.key`,
+- `/data/coolify/proxy/dynamic/manual-certs.yaml`, which hands them to the proxy (Coolify shows it
+  under the server's Proxy, Dynamic Configurations),
+- certbot's account and files, in `/root/acme`.
+
+**That certificate expires on 2027-03-05 and does not renew.** Once the old records have expired
+everywhere, delete `manual-certs.yaml` and redeploy, so the proxy gets its own certificates for the
+two names, then delete the TXT records and the two files.
+
+Coolify doesn't show the proxy's certificates. To list them:
+
+```sh
+jq -r '.letsencrypt.Certificates[].domain.main' /data/coolify/proxy/acme.json
+```
+
+To see which certificate a name gets, from anywhere: a working one shows a Let's Encrypt issuer, a
+missing one `TRAEFIK DEFAULT CERT`.
+
+```sh
+openssl s_client -connect 143.198.133.45:443 -servername www.titaniumsdk.com </dev/null 2>/dev/null | openssl x509 -noout -issuer
+```
+
+**Next time, wait out the old TTL.** It is what lets Let's Encrypt see the new address. If that
+can't wait, start with the DNS check for every name instead of the proxy's own requests.
+
+The parity check, run afterwards with Vercel pinned and certificates verified, matched all 1,521.
 
 **To roll back:** point the four records back at Vercel. Leave the domains on the Vercel project,
 and the project itself, untouched until TI-109's soak period ends, so Vercel answers for them the
