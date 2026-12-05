@@ -225,3 +225,80 @@ The image is pushed with the workflow's own `GITHUB_TOKEN`. The first push (#126
 the `titaniumsdk.com-preview` package already public, linked to this repository, so Coolify pulls it
 without credentials. If it is ever recreated private, a preview deploy fails at the pull. Make the
 package public in its settings.
+
+## Moving production from Vercel (TI-114)
+
+### Parity check
+
+`scripts/parity-check.ts` sends the same 1,521 requests to two servers and compares the answers. It
+always uses the real hostnames, and `--a` and `--b` pin which address each request connects to:
+
+```bash
+# Before the switch: Vercel (public DNS) against the droplet.
+node scripts/parity-check.ts --b 143.198.133.45 --insecure
+# After it: Vercel, pinned, against the droplet (public DNS).
+node scripts/parity-check.ts --a 216.198.79.1
+```
+
+**Running it before the switch.** The production hostnames have to be on the Coolify application
+first, so the proxy routes them. Without certificates for those names, `--insecure` is needed.
+
+- Adding the hostnames makes the proxy ask Let's Encrypt for their certificates. The requests fail,
+  because the names still point at Vercel.
+- Let's Encrypt allows only a few failures per hostname per hour, and a failure then could block
+  the real certificates at the switch.
+- So take the hostnames off again after the check, and don't leave them on in the days before the
+  switch.
+
+**Results.** On 2026-12-05 all 1,521 matched. The requests covered:
+
+- every sitemap URL,
+- both legacy redirect maps,
+- the registry API,
+- the CLI's paths on `downloads`,
+- the subdomain redirects, the CLA check and the crawler block.
+
+The only differences were `Cache-Control`, which isn't compared:
+
+- Vercel sends browsers `max-age=0, must-revalidate`. The droplet sends `s-maxage=31536000` and an
+  `ETag`, with no `Last-Modified`, so browsers revalidate anyway.
+
+### The switch
+
+DNS is on Digital Ocean.
+
+**A day ahead:**
+
+- Lower the TTL of the four records to 300 seconds: the apex A record and the `www`, `downloads` and
+  `modules` CNAMEs. The CNAMEs were at 43,200 seconds (12 hours), so wait at least that long.
+- Set up the outside uptime monitor.
+
+**On the day:**
+
+1. Point the four records at `143.198.133.45`. The CNAMEs become A records.
+2. At once, add `https://titaniumsdk.com`, `https://www.titaniumsdk.com`,
+   `https://downloads.titaniumsdk.com` and `https://modules.titaniumsdk.com` to the application's
+   domains, beside staging, and deploy.
+   - The proxy gets the four certificates within seconds of the deploy.
+   - Until then, the few visitors whose DNS has already moved get a certificate error. That's under
+     a minute, because most visitors still have Vercel's address cached.
+3. Run the parity check the other way round, with Vercel pinned.
+4. Delete `.github/workflows/daily-rebuild.yml` and Vercel's deploy-hook and token secrets.
+   `container.yml` already does the daily rebuild.
+
+**To roll back:** point the four records back at Vercel. Leave the domains on the Vercel project,
+and the project itself, untouched until TI-109's soak period ends, so Vercel answers for them the
+moment the records come back:
+
+- the apex A record goes back to `216.198.79.1`,
+- each subdomain goes back to its CNAME: `www` to `8e3b7b2966bd19b7.vercel-dns-017.com`,
+  `downloads` to `462d7aa5d30705f5.vercel-dns-017.com`, and `modules` to
+  `81b269f3f1b71f55.vercel-dns-017.com`.
+
+### There is no CDN in front of the droplet
+
+Vercel served everything from its CDN: about 1.3 million requests a month, which averages about 0.5
+a second. On the droplet every request reaches the one container.
+
+- In the parity check, the droplet answered within 30 to 60 ms of Vercel.
+- The container stayed under 100 MB the whole time.
