@@ -293,9 +293,9 @@ DNS is on Digital Ocean.
 
 ### What happened at the switch (2026-12-05)
 
-The records were switched at about 21:15 UTC, some 10 hours before the old 12-hour
-TTL had run out. Visitors were fine: a resolver that still had a Vercel record sent them to Vercel, which served
-the same site. Certificates were not:
+The records were switched at about 21:15 UTC, some 10 hours before the old 12-hour TTL had run out.
+Visitors were fine: a resolver that still had a Vercel record sent them to Vercel, which served the
+same site. Certificates were not:
 
 - Let's Encrypt checks a domain through its own resolvers, and those still had the old records.
   They let the apex go within minutes, but kept the `www` and `downloads` CNAMEs. Its checks for
