@@ -308,16 +308,13 @@ same site. Certificates were not:
 
 **The fix was a DNS check.** Certbot ran once on the droplet with a manual DNS challenge, and the two
 `_acme-challenge` TXT records went into Digital Ocean's DNS by hand. Let's Encrypt reads those from
-the nameservers, so its cached A records didn't matter. The result, for `www` and `downloads`:
+the nameservers, so its cached A records didn't matter. The certificate went in
+`/data/coolify/proxy/certs`, and `/data/coolify/proxy/dynamic/manual-certs.yaml` handed it to the
+proxy. Coolify lists files like that one under the server's Proxy, Dynamic Configurations.
 
-- the certificate and key, in `/data/coolify/proxy/certs/downloads-www.crt` and `.key`,
-- `/data/coolify/proxy/dynamic/manual-certs.yaml`, which hands them to the proxy (Coolify shows it
-  under the server's Proxy, Dynamic Configurations),
-- certbot's account and files, in `/root/acme`.
-
-**That certificate expires on 2027-03-05 and does not renew.** Once the old records have expired
-everywhere, delete `manual-certs.yaml` and redeploy, so the proxy gets its own certificates for the
-two names, then delete the TXT records and the two files.
+That certificate would not have renewed, so it was temporary. On 2026-12-06, after the old records
+had expired, the configuration file, the certificate and certbot's files were deleted. The proxy
+already had its own certificates for both names by then and renews them like the others.
 
 Coolify doesn't show the proxy's certificates. To list them:
 
