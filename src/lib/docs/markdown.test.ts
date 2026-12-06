@@ -210,6 +210,26 @@ describe('renderMarkdown, retired hosts', () => {
     }
   });
 
+  test('keeps the ticket key and drops the link for the JIRA archive', () => {
+    // The archive went with the old droplet on 2026-12-06. The release notes
+    // link a thousand of its tickets, written as the key, which still reads.
+    const html = renderMarkdown(
+      'Fixed [TIMOB-27530](https://jira-archive.titaniumsdk.com/TIMOB-27530), ' +
+        'and [ MOD-2534](http://jira-archive.titaniumsdk.com/MOD-2534).',
+      { link }
+    );
+    assert.doesNotMatch(html, /<a/);
+    assert.doesNotMatch(html, /jira-archive/);
+    assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Fixed TIMOB-27530, and  MOD-2534.');
+  });
+
+  test('leaves the rest of titaniumsdk.com linked', () => {
+    // Only the one host is retired, not the domain it sits under.
+    for (const href of ['https://titaniumsdk.com/docs', 'https://downloads.titaniumsdk.com/']) {
+      assert.match(renderMarkdown(`[text](${href})`, { link }), /<a /, href);
+    }
+  });
+
   test('sends tislack.org to the workspace it moved to (TI-93)', () => {
     // The domain lapsed and now answers 200 with a parked placeholder, so a
     // status check alone called it healthy. The community still exists, so the

@@ -123,6 +123,19 @@ export type RenderOptions = {
 const RETIRED_DOMAINS = ['appcelerator.com', 'appcelerator.org'];
 
 /**
+ * Single hosts that are gone, under domains that are still alive.
+ *
+ * `jira-archive.titaniumsdk.com` was a read-only copy of Appcelerator's JIRA,
+ * taken in November 2021. It ran on the old droplet, which was destroyed on
+ * 2026-12-06, and it was not brought back. The SDK's release notes link about
+ * a thousand of its tickets, each as the ticket's key - `[TIMOB-27530](...)` -
+ * so dropping the link leaves the key, which still names the ticket. No
+ * archive copy is linked instead: the Wayback Machine has only about a third
+ * of the tickets.
+ */
+const RETIRED_HOSTS = new Set(['jira-archive.titaniumsdk.com']);
+
+/**
  * Hosts that died but whose destination still exists somewhere else (TI-93).
  *
  * `tislack.org` was the community's own address for the Slack workspace. The
@@ -172,10 +185,12 @@ function hostOf(ref: string): string | null {
   }
 }
 
-/** Whether a reference points into one of the retired domains. */
+/** Whether a reference points at a retired host or into a retired domain. */
 function isRetired(ref: string): boolean {
   const host = hostOf(ref);
-  return host !== null && RETIRED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  if (host === null) return false;
+  if (RETIRED_HOSTS.has(host)) return true;
+  return RETIRED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
 /**
