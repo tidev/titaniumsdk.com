@@ -9,8 +9,8 @@ roll back. It replaces Vercel (TI-109).
 Production moved to the droplet on 2026-12-05 (TI-114). The Coolify application answers on
 `titaniumsdk.com`, `www`, `downloads`, `download`, `modules` and `staging`. Nothing in DNS points at
 Vercel any more, and neither does the repository: its Vercel configuration and workflow are gone,
-and the Vercel GitHub App was uninstalled the same day. The Vercel project keeps serving its last
-build until resolvers that cached the old records have let them go, then it is shut down.
+and the Vercel GitHub App was uninstalled the same day. The Vercel projects, including the old ones
+for `modules` and `downloads`, were deleted on 2026-12-06.
 
 `download.titaniumsdk.com`, without the s, was added at the move. It answers like `downloads`: the
 registry paths are served, and everything else redirects to `/downloads`.
@@ -334,14 +334,8 @@ can't wait, start with the DNS check for every name instead of the proxy's own r
 
 The parity check, run afterwards with Vercel pinned and certificates verified, matched all 1,521.
 
-**To roll back:** point the four records back at Vercel. Leave the domains on the Vercel project,
-and the project itself, untouched until TI-109's soak period ends, so Vercel answers for them the
-moment the records come back:
-
-- the apex A record goes back to `216.198.79.1`,
-- each subdomain goes back to its CNAME: `www` to `8e3b7b2966bd19b7.vercel-dns-017.com`,
-  `downloads` to `462d7aa5d30705f5.vercel-dns-017.com`, and `modules` to
-  `81b269f3f1b71f55.vercel-dns-017.com`.
+There is no going back to Vercel: its projects were deleted on 2026-12-06. To undo a bad change,
+roll back on the droplet, as described under Rolling back.
 
 ### There is no CDN in front of the droplet
 
