@@ -211,7 +211,7 @@ describe('renderMarkdown, retired hosts', () => {
   });
 
   test('keeps the ticket key and drops the link for the JIRA archive', () => {
-    // The archive went with the old droplet on 2026-12-06. The release notes
+    // The archive went with TiDev's old server on 2026-12-06. The release notes
     // link a thousand of its tickets, written as the key, which still reads.
     const html = renderMarkdown(
       'Fixed [TIMOB-27530](https://jira-archive.titaniumsdk.com/TIMOB-27530), ' +

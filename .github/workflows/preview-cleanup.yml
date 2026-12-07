@@ -1,7 +1,7 @@
 name: Preview cleanup
 
 # Removes a pull request's preview, and its `pr-<number>` image, once the pull
-# request is closed (TI-115, docs/hosting.md).
+# request is closed (TI-115).
 #
 # It follows preview-build.yml, which runs on a close too, with `workflow_run`:
 # that is what gets it the secrets for a fork's pull request. It used to listen
