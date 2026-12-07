@@ -4,8 +4,7 @@
 #
 # Built by .github/workflows/container.yml on every push to main and pushed to
 # ghcr.io/tidev/titaniumsdk.com, tagged with the commit. Nothing builds on the
-# server that runs it: a full build peaks at 2.6 GB, and that server is a 4 GB
-# droplet that is also serving the site.
+# server that runs it: a full build needs more memory than it can spare.
 #
 #   docker build -t titaniumsdk.com .
 #   docker run --rm -p 3000:3000 titaniumsdk.com

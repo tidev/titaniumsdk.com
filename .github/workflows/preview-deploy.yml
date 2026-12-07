@@ -1,8 +1,8 @@
 name: Preview deploy
 
-# The second half of a pull request preview (TI-115, docs/hosting.md): decide
-# whether the image preview-build.yml built may run, and if so push it and have
-# Coolify run it at https://pr-<number>.preview.titaniumsdk.com.
+# The second half of a pull request preview (TI-115): decide whether the image
+# preview-build.yml built may run, and if so push it and have Coolify run it at
+# https://pr-<number>.preview.titaniumsdk.com.
 #
 # `workflow_run` runs this file as it is on main, with secrets, for pull
 # requests from forks too. That is safe only because it never checks out or
@@ -42,12 +42,10 @@ permissions:
 env:
   COOLIFY: https://coolify.titaniumsdk.com/api/v1
   # The "titaniumsdk.com previews" application. It has no environment
-  # variables, a 768 MB memory limit, and a Docker network of its own. An
-  # identifier, not a credential.
+  # variables, so previews get no secrets. An identifier, not a credential.
   APP: i4m0p75ljmh3asiiqop2lcbp
   IMAGE: ghcr.io/tidev/titaniumsdk.com-preview
-  # At most this many previews run at once. The droplet has 4 GB, shared with
-  # production and Coolify.
+  # At most this many previews run at once, on the server production runs on.
   MAX_PREVIEWS: 2
 
 jobs:

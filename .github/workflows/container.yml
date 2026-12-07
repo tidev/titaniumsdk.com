@@ -1,13 +1,12 @@
 name: Container image
 
 # Builds the site as a container image, checks it, and on main pushes it to
-# ghcr.io/tidev/titaniumsdk.com (TI-111). The Coolify server runs that image
-# and builds nothing itself: a full build peaks at 2.6 GB, and the server is a
-# 4 GB droplet that is also serving the site. Every commit on main gets an
-# image tagged with its SHA, which is what a rollback goes back to.
+# ghcr.io/tidev/titaniumsdk.com (TI-111). The server runs that image and
+# builds nothing itself. Every commit on main gets an image tagged with its
+# SHA, which is what a rollback goes back to.
 #
-# After the push, Coolify is told to deploy it (TI-113). docs/hosting.md has
-# the Coolify side, and how to roll back.
+# After the push, Coolify is told to deploy it (TI-113). How the server is set
+# up, and how to roll back, is in TiDev's private infra repository.
 #
 # A pull request that touches the image's inputs builds and checks it without
 # pushing, so a broken Dockerfile shows up before it reaches main.
@@ -162,7 +161,7 @@ jobs:
           docker push "$IMAGE:latest"
 
       # Coolify runs `latest`, so this deploys the image just pushed. Unless
-      # someone has pinned a commit's tag to roll back (docs/hosting.md): then
+      # someone has pinned a commit's tag to roll back: then
       # it redeploys the pinned image, and main stays off the site until the
       # pin is taken out. The job waits for the deployment, so a failed one
       # shows here as a red run rather than only in Coolify.

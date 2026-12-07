@@ -126,8 +126,8 @@ const RETIRED_DOMAINS = ['appcelerator.com', 'appcelerator.org'];
  * Single hosts that are gone, under domains that are still alive.
  *
  * `jira-archive.titaniumsdk.com` was a read-only copy of Appcelerator's JIRA,
- * taken in November 2021. It ran on the old droplet, which was destroyed on
- * 2026-12-06, and it was not brought back. The SDK's release notes link about
+ * taken in November 2021. It ran on TiDev's old server, which was shut down
+ * on 2026-12-06, and it was not brought back. The SDK's release notes link about
  * a thousand of its tickets, each as the ticket's key - `[TIMOB-27530](...)` -
  * so dropping the link leaves the key, which still names the ticket. No
  * archive copy is linked instead: the Wayback Machine has only about a third

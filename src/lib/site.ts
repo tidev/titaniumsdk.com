@@ -12,8 +12,8 @@ const hostPattern = (host: string) => host.replaceAll('.', String.raw`\.`);
  * Keyed on host rather than NODE_ENV or VERCEL_ENV because the production
  * deployment can answer on more than the production domain. On Vercel,
  * `previewtitaniumsdkcom.vercel.app` is the same deployment, and both env vars
- * report "production" there; a staging host on Coolify runs the same image.
- * The hostname is the only thing that distinguishes them.
+ * report "production" there. Any other hostname the server answers on gets
+ * the same image. The hostname is the only thing that distinguishes them.
  */
 export function isIndexableHost(host: string | null | undefined): boolean {
   if (!host) {
@@ -78,8 +78,8 @@ export function noindexHeaders() {
  *   there breaks `ti sdk` for everyone (`lib/registry-api/sdk.ts` has the
  *   detail). Served by this same app, which answers those paths on any host.
  * - `download.titaniumsdk.com`, without the s, gets the same rule. It was never
- *   on Vercel: it was added at the move to Coolify (TI-114), and without a
- *   rule it would serve the whole site under a second name.
+ *   on Vercel: it was added when the site moved off Vercel (TI-114), and
+ *   without a rule it would serve the whole site under a second name.
  * - `modules.titaniumsdk.com` goes to `/modules`, whatever the path.
  *
  * Old deep links land on the section index rather than their equivalent page,
@@ -91,8 +91,8 @@ export function noindexHeaders() {
  * reaches the apex before any rule of the apex's own applies, as it did when
  * the platform answered first.
  *
- * `http` to `https` is not here: that is the platform's, Vercel's or Coolify's
- * proxy, which terminates TLS.
+ * `http` to `https` is not here: that is the reverse proxy's, which terminates
+ * TLS.
  *
  * @returns The rules, to spread into `redirects()` ahead of the others.
  */

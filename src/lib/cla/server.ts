@@ -22,11 +22,11 @@ export async function currentSession(): Promise<ClaSession | null> {
 /**
  * The origin a request was made to, as the browser saw it.
  *
- * Behind a reverse proxy, which is how Coolify runs the site, `request.url`
- * names the container rather than the public host, so the forwarded headers
- * come first. Only used to build GitHub's `redirect_uri`, which GitHub checks
- * against the app's registered callback URLs, so a forged header leads
- * nowhere.
+ * Behind a reverse proxy, which is how the site runs in production,
+ * `request.url` names the container rather than the public host, so the
+ * forwarded headers come first. Only used to build GitHub's `redirect_uri`,
+ * which GitHub checks against the app's registered callback URLs, so a forged
+ * header leads nowhere.
  */
 export function requestOrigin(request: Request): string {
   const url = new URL(request.url);

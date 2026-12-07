@@ -1,7 +1,7 @@
 name: Preview build
 
-# The first half of a pull request preview (TI-115, docs/hosting.md): build the
-# pull request's image and hand it to preview-deploy.yml as an artifact.
+# The first half of a pull request preview (TI-115): build the pull request's
+# image and hand it to preview-deploy.yml as an artifact.
 #
 # This half runs the pull request's code, so it runs with nothing worth
 # stealing: `pull_request` gives a fork's run a read-only token and no secrets,
